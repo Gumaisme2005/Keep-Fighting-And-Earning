@@ -26,7 +26,7 @@ echo   Godot: !GODOT_BIN!
 echo ==================================================================
 
 echo.
-echo [1/26] Running Unit Tests (UT-01 .. UT-13)...
+echo [1/27] Running Unit Tests (UT-01 .. UT-13)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_dungeon_generator_unit.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Unit Tests failed.
@@ -35,7 +35,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [2/26] Running Property-Based Tests (100 Seeds x 5 Invariants)...
+echo [2/27] Running Property-Based Tests (100 Seeds x 5 Invariants)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_dungeon_properties.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Property Tests failed.
@@ -44,7 +44,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [3/26] Running Combat Regression Tests (5 hitbox directions)...
+echo [3/27] Running Combat Regression Tests (5 hitbox directions)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_orc_battle.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Combat Regression Tests failed.
@@ -53,30 +53,14 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [Orc #89] Running directional contacts at 30 and 144 FPS...
-set "ORC_DIRECTIONAL_LOG_DIR=%TEMP%\orc-directional-%RANDOM%"
-mkdir "!ORC_DIRECTIONAL_LOG_DIR!"
-for %%F in (30 144) do (
-    "!GODOT_BIN!" --headless --path . --max-fps %%F "res://tests/test_orc_directional_attack.tscn" > "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" 2>&1
-    if !ERRORLEVEL! NEQ 0 (
-        type "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log"
-        exit /b 1
-    )
-    findstr /C:"SCRIPT ERROR:" /C:"ERROR:" /C:"[FAIL]" /C:"[RUNTIME]" "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" >nul
-    if !ERRORLEVEL! EQU 0 exit /b 1
-    findstr /R /C:"^ORC DIRECTIONAL RESULTS: [0-9][0-9]* PASSED, 0 FAILED$" "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log"
-    if !ERRORLEVEL! NEQ 0 exit /b 1
-    findstr /B /C:"[TRACE]" "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" > "!ORC_DIRECTIONAL_LOG_DIR!\%%F.trace"
-    if !ERRORLEVEL! NEQ 0 exit /b 1
-)
-fc /B "!ORC_DIRECTIONAL_LOG_DIR!\30.trace" "!ORC_DIRECTIONAL_LOG_DIR!\144.trace" >nul
-if !ERRORLEVEL! NEQ 0 (
-    echo [FAILED] Orc directional traces differ. Logs: !ORC_DIRECTIONAL_LOG_DIR!
+echo [4/27] Running directional contacts at 30 and 144 FPS...
+call :orc_directional
+if errorlevel 1 (
     exit /b 1
 )
 
 echo.
-echo [4/26] Running Dungeon Generator Performance Benchmark...
+echo [5/27] Running Dungeon Generator Performance Benchmark...
 "!GODOT_BIN!" --headless --path . "res://tests/benchmark_dungeon_generator.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Dungeon Benchmark failed.
@@ -85,7 +69,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [5/26] Running Skeleton King Boss Arena Tests (SK-01 .. SK-17)...
+echo [6/27] Running Skeleton King Boss Arena Tests (SK-01 .. SK-17)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_skeleton_king.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Skeleton King Tests failed.
@@ -94,7 +78,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [6/26] Running Doraemon Hero Tests (49 checks: gadgets, friends, supers)...
+echo [7/27] Running Doraemon Hero Tests (49 checks: gadgets, friends, supers)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_doraemon.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Doraemon Tests failed.
@@ -103,7 +87,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [7/26] Running Yugi Atem Hero Tests (animations and combat abilities)...
+echo [8/27] Running Yugi Atem Hero Tests (animations and combat abilities)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_yugi.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Yugi Atem Tests failed.
@@ -112,7 +96,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [8/26] Running Werewolf Functional and Integration Tests (50 checks)...
+echo [9/27] Running Werewolf Functional and Integration Tests (50 checks)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_werewolf.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Werewolf Tests failed.
@@ -121,7 +105,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [9/26] Running MOBA HUD, Stacking and Equipment Tests (15 groups: drag-and-drop, polymorphic equip dict, tooltip expert, anti-shift, anti-duplicate)...
+echo [10/27] Running MOBA HUD, Stacking and Equipment Tests (15 groups: drag-and-drop, polymorphic equip dict, tooltip expert, anti-shift, anti-duplicate)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_moba_hud_and_inventory.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] MOBA HUD and Inventory Tests failed.
@@ -130,7 +114,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [10/26] Chay Hoshimi Miyabi Hero Tests (18 checks: combo, dash, Frost Wave, Frost Bloom, spirit)...
+echo [11/27] Chay Hoshimi Miyabi Hero Tests (18 checks: combo, dash, Frost Wave, Frost Bloom, spirit)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_miyabi.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [THAT BAI] Miyabi Tests gap loi!
@@ -139,7 +123,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [11/26] Chay Luong Tho Hero Tests (15 checks: stance, combo, Twin Barrels, White Moon)...
+echo [12/27] Chay Luong Tho Hero Tests (15 checks: stance, combo, Twin Barrels, White Moon)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_luong_tho.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [THAT BAI] Luong Tho Tests gap loi!
@@ -148,7 +132,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [12/26] Running Projectile Obstacle Regression Tests (11 checks)...
+echo [13/27] Running Projectile Obstacle Regression Tests (11 checks)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_projectile_obstacles.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Projectile Obstacle Tests failed.
@@ -157,7 +141,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [13/26] Running Perk System Tests (Step 1 & Step 2 Verification)...
+echo [14/27] Running Perk System Tests (Step 1 & Step 2 Verification)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_perk_system.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Perk System Tests failed.
@@ -166,7 +150,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [14/26] Running Replay Security Tests (Memory protection & Frame limits)...
+echo [15/27] Running Replay Security Tests (Memory protection & Frame limits)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_replay_security.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Replay Security Tests failed.
@@ -175,7 +159,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [15/26] Running Coin Drop and Pickup Tests (drops, magnet, fallen hero)...
+echo [16/27] Running Coin Drop and Pickup Tests (drops, magnet, fallen hero)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_coins.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Coin Tests failed.
@@ -184,7 +168,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [16/26] Running Guild Hall Tests (scene, walls, minimap, no T key)...
+echo [17/27] Running Guild Hall Tests (scene, walls, minimap, no T key)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_guild_hall.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Guild Hall Tests failed.
@@ -193,7 +177,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [17/26] Running Guild Hall Character Select Tests (panel, start, ESC, hall_selecting)...
+echo [18/27] Running Guild Hall Character Select Tests (panel, start, ESC, hall_selecting)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_hall_select.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Character Select Tests failed.
@@ -202,7 +186,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [18/26] Running Rune Sword Portal Tests (hall to floor 1, replay buffer)...
+echo [19/27] Running Rune Sword Portal Tests (hall to floor 1, replay buffer)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_rune_portal.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Rune Portal Tests failed.
@@ -211,7 +195,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [19/26] Running Blacksmith Shop Tests (buy, sell, equip, stock reset per run)...
+echo [20/27] Running Blacksmith Shop Tests (buy, sell, equip, stock reset per run)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_shop.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Blacksmith Shop Tests failed.
@@ -220,7 +204,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [20/26] Running Mage Perk Shop Tests...
+echo [21/27] Running Mage Perk Shop Tests...
 "!GODOT_BIN!" --headless --path . "res://tests/test_mage_shop.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Mage Shop Tests failed.
@@ -229,7 +213,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [21/26] Running Alchemist Potion Shop Tests...
+echo [22/27] Running Alchemist Potion Shop Tests...
 "!GODOT_BIN!" --headless --path . "res://tests/test_potion_shop.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Potion Shop Tests failed.
@@ -238,7 +222,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [22/26] Running Persistent Wallet Tests (save, backup, replay safety)...
+echo [23/27] Running Persistent Wallet Tests (save, backup, replay safety)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_wallet.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Persistent Wallet Tests failed.
@@ -247,7 +231,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [23/26] Running Wandering Merchant Tests (Joanna / Eleonore shops on floors 3, 6, 9...)...
+echo [24/27] Running Wandering Merchant Tests (Joanna / Eleonore shops on floors 3, 6, 9...)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_wandering_merchant.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Wandering Merchant Tests failed.
@@ -256,7 +240,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [24/26] Running Main Menu Modal Layout Tests (Controls, Lore, Seeds fit the window - SPK-11)...
+echo [25/27] Running Main Menu Modal Layout Tests (Controls, Lore, Seeds fit the window - SPK-11)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_main_menu_modals.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Main Menu Modal Layout Tests failed.
@@ -265,7 +249,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [25/26] Running Yugi Audio Tests (summon, voice and Q card sounds from the MUGEN Yami Yugi)...
+echo [26/27] Running Yugi Audio Tests (summon, voice and Q card sounds from the MUGEN Yami Yugi)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_yugi_audio.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Yugi Audio Tests failed.
@@ -274,7 +258,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [26/26] Running Miyabi and Luong Tho Sound Effect Tests (synthesised frost / gunblade sounds)...
+echo [27/27] Running Miyabi and Luong Tho Sound Effect Tests (synthesised frost / gunblade sounds)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_hero_sfx.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Miyabi and Luong Tho Sound Effect Tests failed.
@@ -287,3 +271,90 @@ echo ==================================================================
 echo   [SUCCESS] ALL TEST SUITES PASSED 100%%
 echo ==================================================================
 pause
+exit /b 0
+
+:orc_directional
+set "ORC_DIRECTIONAL_FPS=30/144"
+set "ORC_DIRECTIONAL_LOG_DIR="
+set "ORC_DIRECTIONAL_OWNED_DIR="
+set "ORC_DIRECTIONAL_REASON=Cannot create a fresh temporary log directory."
+if not defined TEMP goto :orc_directional_failed
+for %%D in ("!TEMP!\orc-directional-!RANDOM!-!RANDOM!") do set "ORC_DIRECTIONAL_LOG_DIR=%%~fD"
+if exist "!ORC_DIRECTIONAL_LOG_DIR!" goto :orc_directional_failed
+mkdir "!ORC_DIRECTIONAL_LOG_DIR!"
+if not !ERRORLEVEL! EQU 0 goto :orc_directional_failed
+set "ORC_DIRECTIONAL_OWNED_DIR=!ORC_DIRECTIONAL_LOG_DIR!"
+for %%F in (30 144) do (
+    set "ORC_DIRECTIONAL_FPS=%%F"
+    set "ORC_DIRECTIONAL_REASON=Godot process or log redirection failed."
+    "!GODOT_BIN!" --headless --path . --max-fps %%F "res://tests/test_orc_directional_attack.tscn" > "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" 2>&1
+    if errorlevel 1 goto :orc_directional_failed
+    if not !ERRORLEVEL! EQU 0 goto :orc_directional_failed
+    set "ORC_DIRECTIONAL_REASON=Missing or unreadable log."
+    if not exist "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" goto :orc_directional_failed
+    type "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" >nul
+    if not !ERRORLEVEL! EQU 0 goto :orc_directional_failed
+    rem The character class below contains a literal space and a literal TAB.
+    rem FINDSTR has no alternation or POSIX whitespace classes; escape brackets.
+    rem /B anchors every pattern without caret escaping under delayed expansion.
+    set "ORC_DIRECTIONAL_REASON=Error-marker verification failed to execute or read the log."
+    findstr /B /R /C:"[ 	]*SCRIPT ERROR:" /C:"[ 	]*ERROR:" /C:"[ 	]*\[FAIL\]" /C:"[ 	]*\[RUNTIME\]" "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" >nul
+    if errorlevel 2 goto :orc_directional_failed
+    if !ERRORLEVEL! EQU 0 (
+        set "ORC_DIRECTIONAL_REASON=Runtime/script error or failed assertion detected."
+        goto :orc_directional_failed
+    )
+    if not !ERRORLEVEL! EQU 1 goto :orc_directional_failed
+    set "ORC_DIRECTIONAL_REASON=Completion-marker verification failed to execute or read the log."
+    findstr /R /X /C:"ORC DIRECTIONAL RESULTS: [1-9][0-9]* PASSED, 0 FAILED" "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log"
+    if errorlevel 2 goto :orc_directional_failed
+    if errorlevel 1 (
+        set "ORC_DIRECTIONAL_REASON=Missing success completion marker with a positive PASS count and zero failures."
+        goto :orc_directional_failed
+    )
+    if not !ERRORLEVEL! EQU 0 goto :orc_directional_failed
+    set "ORC_DIRECTIONAL_REASON=Trace extraction failed to execute, read the log or write the trace."
+    findstr /L /B /C:"[TRACE]" "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" > "!ORC_DIRECTIONAL_LOG_DIR!\%%F.trace"
+    if errorlevel 2 goto :orc_directional_failed
+    if errorlevel 1 (
+        set "ORC_DIRECTIONAL_REASON=Missing determinism trace."
+        goto :orc_directional_failed
+    )
+    if not !ERRORLEVEL! EQU 0 goto :orc_directional_failed
+    set "ORC_DIRECTIONAL_REASON=Missing or empty determinism trace."
+    if not exist "!ORC_DIRECTIONAL_LOG_DIR!\%%F.trace" goto :orc_directional_failed
+    for %%T in ("!ORC_DIRECTIONAL_LOG_DIR!\%%F.trace") do if %%~zT EQU 0 goto :orc_directional_failed
+)
+set "ORC_DIRECTIONAL_FPS=30/144"
+set "ORC_DIRECTIONAL_REASON=Trace comparison failed to execute or read both traces."
+fc /B "!ORC_DIRECTIONAL_LOG_DIR!\30.trace" "!ORC_DIRECTIONAL_LOG_DIR!\144.trace"
+if errorlevel 2 goto :orc_directional_failed
+if errorlevel 1 (
+    set "ORC_DIRECTIONAL_REASON=Nonempty 30/144 FPS determinism traces differ."
+    goto :orc_directional_failed
+)
+if not !ERRORLEVEL! EQU 0 goto :orc_directional_failed
+set "ORC_DIRECTIONAL_REASON=Temporary directory validation or cleanup failed."
+rem Validate the absolute owned path and its TEMP parent before recursive deletion.
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $dir=[IO.Path]::GetFullPath($env:ORC_DIRECTIONAL_LOG_DIR); $tempRoot=[IO.Path]::GetFullPath($env:TEMP).TrimEnd('\'); if ($dir -ne $env:ORC_DIRECTIONAL_OWNED_DIR -or [IO.Path]::GetDirectoryName($dir) -ne $tempRoot -or [IO.Path]::GetFileName($dir) -notmatch '^orc-directional-[0-9]+-[0-9]+$') { throw 'Unsafe cleanup path' }; Remove-Item -LiteralPath $dir -Recurse -Force; if (Test-Path -LiteralPath $dir) { throw 'Cleanup incomplete' }"
+if not !ERRORLEVEL! EQU 0 goto :orc_directional_failed
+echo [PASS] Orc directional 30/144 FPS: matching nonempty traces; temporary logs removed.
+exit /b 0
+
+:orc_directional_failed
+echo [FAILED] Orc directional !ORC_DIRECTIONAL_FPS! FPS: !ORC_DIRECTIONAL_REASON!
+if defined ORC_DIRECTIONAL_LOG_DIR (
+    echo Logs retained, when available: !ORC_DIRECTIONAL_LOG_DIR!
+    for %%F in (30 144) do (
+        echo --- %%F FPS log: !ORC_DIRECTIONAL_LOG_DIR!\%%F.log ---
+        if exist "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log" (
+            type "!ORC_DIRECTIONAL_LOG_DIR!\%%F.log"
+        ) else (
+            echo [FAILED] Log missing or not created.
+        )
+    )
+) else (
+    echo [FAILED] No log path available: TEMP is not defined.
+)
+pause
+exit /b 1

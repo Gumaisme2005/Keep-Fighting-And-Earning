@@ -143,7 +143,7 @@ func _matrix(hero_index: int, floor_number: int) -> void:
 	var attack_range: float = probe.orc.attack_range
 	_check(attack_range == BalanceConfig.get_enemy_stats("orc").attack_range,
 		"Hero %d floor %d uses resource attack range %.2f" % [hero_index, floor_number, attack_range])
-	_check(probe.orc._tactical_ai._tactics.get_config().tier == (floor_number - 1) / 2,
+	_check(probe.orc._tactical_ai._tactics.get_config().tier == floori(float(floor_number - 1) / 2.0),
 		"Floor %d resolves the expected AI tier" % floor_number)
 	probe.map.free()
 	for direction_name in DIRECTIONS:
@@ -248,7 +248,9 @@ func _lifecycle() -> void:
 	fixture.hero.position = fixture.orc.position + Vector2.DOWN * 19.5
 	_observe(fixture)
 	await _step(fixture)
-	for tick in range(12):
+	# Five process-frame observations leave margin before the 0.50s attack ends,
+	# including at 30 render FPS; still verify both repeat lock and recovery.
+	for tick in range(5):
 		await _step(fixture)
 	_check(fixture.starts.size() == 1 and fixture.orc.is_attacking,
 		"Attack animation prevents a premature repeated attack")
