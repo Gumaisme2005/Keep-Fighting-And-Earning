@@ -8,6 +8,8 @@ var armor_piercing: float = 0.0
 
 const BalanceData = preload("res://Scene/BalanceConfig.gd")
 const BOSS_NAME: String = "NECROMANCER OF DOL GULDUR — AVATAR OF SAURON"
+const MELEE_HIT_START_FRAME: int = 5
+const MELEE_HIT_END_FRAME: int = 6
 
 @export var speed: float = 50.0
 @export var melee_range: float = 60.0
@@ -57,12 +59,16 @@ func _ready() -> void:
 		rng.seed = 123456
 	anim.play("idle")
 	scythe_collision.disabled = true
+	if anim != null and not anim.frame_changed.is_connected(_on_animated_sprite_2d_frame_changed):
+		anim.frame_changed.connect(_on_animated_sprite_2d_frame_changed)
 	var players = get_tree().get_nodes_in_group("player")
 	if players.size() > 0:
 		player = players[0]
 
 func _physics_process(_delta: float) -> void:
 	if not is_active:
+		if not scythe_collision.disabled:
+			scythe_collision.set_deferred("disabled", true)
 		return
 	if player == null or not is_instance_valid(player):
 		var players = get_tree().get_nodes_in_group("player")
@@ -71,6 +77,8 @@ func _physics_process(_delta: float) -> void:
 		else:
 			return
 	if is_dead or anim.animation == "hurt" or is_casting_special:
+		if not scythe_collision.disabled:
+			scythe_collision.set_deferred("disabled", true)
 		return
 
 	var distance = global_position.distance_to(player.global_position)
@@ -104,10 +112,35 @@ func _physics_process(_delta: float) -> void:
 		anim.play("walk")
 
 func attack_melee():
-	is_attacking = true
 	can_attack = false
-	anim.play("attack_1")
-	scythe_collision.disabled = false
+	scythe_collision.disabled = true
+	anim.stop()
+	anim.animation = &"attack_1"
+	anim.set_frame_and_progress(0, 0.0)
+	is_attacking = true
+	anim.play(&"attack_1")
+
+func _sync_scythe_hitbox() -> void:
+	var in_melee_anim: bool = anim != null and anim.animation == &"attack_1"
+	var should_enable: bool = (
+		in_melee_anim
+		and is_active
+		and not is_dead
+		and is_attacking
+		and not is_casting_special
+		and anim.frame >= MELEE_HIT_START_FRAME
+		and anim.frame <= MELEE_HIT_END_FRAME
+	)
+	var target_disabled: bool = not should_enable
+	if scythe_collision.disabled == target_disabled:
+		return
+	if target_disabled and not in_melee_anim:
+		scythe_collision.set_deferred("disabled", true)
+	else:
+		scythe_collision.disabled = target_disabled
+
+func _on_animated_sprite_2d_frame_changed() -> void:
+	_sync_scythe_hitbox()
 
 func attack_poison():
 	is_attacking = true
@@ -157,11 +190,12 @@ func take_damage(damage_amount: int) -> void:
 	boss_hp_changed.emit(hp, max_hp, current_phase, BOSS_NAME)
 
 	if hp > 0:
-		anim.play("hurt")
 		is_attacking = false
 		scythe_collision.set_deferred("disabled", true)
+		anim.play("hurt")
 	else:
 		is_dead = true
+		is_attacking = false
 		_cooldown_generation += 1
 		if get_node_or_null("/root/GameManager") != null:
 			GameManager.register_enemy_kill(self, "necromancer")
@@ -281,7 +315,9 @@ func start_cooldown():
 		can_attack = true
 
 func _on_scythe_hitbox_area_entered(area: Area2D) -> void:
-	if is_dead or not is_active or not is_attacking:
+	if is_dead or not is_active or not is_attacking or is_casting_special:
+		return
+	if anim != null and anim.animation == &"hurt":
 		return
 	if area.name == "PlayerHurtbox":
 		var target = area.get_parent()
