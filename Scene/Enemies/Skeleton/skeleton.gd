@@ -1,5 +1,8 @@
 extends BaseEnemy
 
+const ATTACK_HIT_START_FRAME: int = 3
+const ATTACK_HIT_END_FRAME: int = 4
+
 @onready var sword_hitbox = $SwordHitbox
 @onready var sword_collision = $SwordHitbox/CollisionShape2D
 
@@ -16,15 +19,19 @@ func _ready() -> void:
 	sword_collision.disabled = true
 	sword_hitbox.position = Vector2(0, -6)
 	sword_hitbox.scale = Vector2.ONE
+	if animated_sprite != null and not animated_sprite.frame_changed.is_connected(_on_animated_sprite_2d_frame_changed):
+		animated_sprite.frame_changed.connect(_on_animated_sprite_2d_frame_changed)
 
 func _physics_process(delta: float) -> void:
 	if not is_active:
+		_set_attack_hitbox_active(sword_collision, false, true)
 		return
 	if player == null or not is_instance_valid(player):
 		_find_player()
 		if player == null:
 			return
 	if is_dead or (animated_sprite != null and animated_sprite.animation == "hurt"):
+		_set_attack_hitbox_active(sword_collision, false, true)
 		return
 
 	var distance = global_position.distance_to(player.global_position)
@@ -61,13 +68,20 @@ func _physics_process(delta: float) -> void:
 		animated_sprite.play("walk")
 
 func attack():
-	is_attacking = true
+	sword_collision.disabled = true
 	if player != null and is_instance_valid(player):
 		var dir = global_position.direction_to(player.global_position)
 		if dir != Vector2.ZERO:
 			sword_hitbox.rotation = dir.angle()
-	animated_sprite.play("attack")
-	sword_collision.disabled = false
+	_start_melee_attack_animation(&"attack")
+
+func _sync_attack_hitbox() -> void:
+	var in_attack_anim := animated_sprite != null and animated_sprite.animation == &"attack"
+	var should_enable := _is_animation_in_hit_window(&"attack", ATTACK_HIT_START_FRAME, ATTACK_HIT_END_FRAME)
+	_set_attack_hitbox_active(sword_collision, should_enable, not in_attack_anim)
+
+func _on_animated_sprite_2d_frame_changed() -> void:
+	_sync_attack_hitbox()
 
 func _on_hurt() -> void:
 	sword_collision.set_deferred("disabled", true)
@@ -94,6 +108,8 @@ func _on_animated_sprite_2d_animation_finished() -> void:
 
 func _on_sword_hitbox_area_entered(area: Area2D) -> void:
 	if is_dead or not is_active or not is_attacking:
+		return
+	if animated_sprite != null and animated_sprite.animation == &"hurt":
 		return
 	if area.name == "PlayerHurtbox":
 		var target = area.get_parent()

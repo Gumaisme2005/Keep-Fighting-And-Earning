@@ -104,7 +104,13 @@ func test_claw_attack() -> void:
 
 	assert_test(wolf.is_attacking == true, "Wolf enters attacking state in close range")
 	assert_test(wolf.animated_sprite.animation == "attack_1", "Wolf plays 'attack_1' animation")
-	assert_test(wolf.claw_collision.disabled == false, "ClawHitbox collision is enabled during attack")
+	assert_test(wolf.claw_collision.disabled == true, "ClawHitbox collision stays disabled during windup frames")
+
+	wolf.animated_sprite.frame = wolf.CLAW_HIT_START_FRAME
+	assert_test(wolf.claw_collision.disabled == false, "ClawHitbox collision is enabled on impact frame")
+
+	wolf.animated_sprite.frame = wolf.CLAW_HIT_END_FRAME + 1
+	assert_test(wolf.claw_collision.disabled == true, "ClawHitbox collision is disabled on recovery frames")
 
 	# Giả lập kết thúc animation attack_1
 	wolf._on_animated_sprite_2d_animation_finished()
