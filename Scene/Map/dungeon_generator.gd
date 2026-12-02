@@ -95,6 +95,8 @@ var room_managers: Dictionary = {}
 var visited_rooms: Dictionary = {0: true}
 var active_boss: Node2D = null
 var skeleton_king_room_index: int = -1
+signal entities_initialized
+var entities_ready: bool = false
 var the_player: Node2D = null
 
 func _ready() -> void:
@@ -103,7 +105,10 @@ func _ready() -> void:
 		set_layer_z_index(1, 0)
 	if get_layers_count() > 2:
 		set_layer_z_index(2, 0)
-	if get_node_or_null("/root/GameManager") != null:
+	if has_meta("hall_entry_seed"):
+		map_seed = get_meta("hall_entry_seed")
+		current_level = 1
+	elif get_node_or_null("/root/GameManager") != null:
 		if not GameManager.current_seed.strip_edges().is_empty():
 			map_seed = GameManager.current_seed
 		else:
@@ -168,7 +173,11 @@ func plan_enemy_spawns() -> void:
 	Spawner.plan_enemy_spawns(self)
 
 func spawn_entities() -> void:
+	entities_ready = false
 	Spawner.spawn_entities(self)
+	entities_ready = not generated_rooms.is_empty() and is_instance_valid(the_player) and is_ancestor_of(the_player)
+	if entities_ready:
+		entities_initialized.emit()
 
 func spawn_portal(pos: Vector2) -> void:
 	Spawner.spawn_portal(self, pos)

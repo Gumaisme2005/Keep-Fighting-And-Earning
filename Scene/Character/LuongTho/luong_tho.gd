@@ -124,7 +124,7 @@ func _set_form(f: String) -> void:
 	animated_sprite.speed_scale = UPGRADED_ATTACK_RATE if form == "upgraded" else 1.0
 
 func get_effective_q_cooldown() -> float:
-	var cdr := PerkManager.get_cooldown_reduction() if get_node_or_null("/root/PerkManager") != null else 0.0
+	var cdr := PerkManager.get_cooldown_reduction() if gameplay_perks() != null else 0.0
 	var capped_cdr := minf(cdr, WHITE_MOON_CDR_CAP)
 	return skill_cooldown * (1.0 - capped_cdr)
 
@@ -152,7 +152,7 @@ func _physics_process(delta: float) -> void:
 		form_time = maxf(0.0, form_time - delta)
 		form_immune_time = maxf(0.0, form_immune_time - delta)
 
-	var gm = get_node_or_null("/root/GameManager")
+	var gm = gameplay_manager()
 	var replaying: bool = gm != null and gm.is_replaying
 	var f: Dictionary = {}
 	if replaying:
@@ -162,12 +162,12 @@ func _physics_process(delta: float) -> void:
 		else:
 			gm.is_replaying = false
 			if get_tree():
-				get_tree().call_group("game_ui", "show_banner", "COMBAT REPLAY CONCLUDED", Color(0.4, 1.0, 0.6))
+				gameplay_feedback(&"show_banner", ["COMBAT REPLAY CONCLUDED", Color(0.4, 1.0, 0.6)])
 	else:
-		var dir_in := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-		var aim := get_global_mouse_position() - global_position
+		var dir_in := input_direction()
+		var aim := get_aim_world_position() - global_position
 		f = {"dx": snappedf(dir_in.x, 0.01), "dy": snappedf(dir_in.y, 0.01), "ax": snappedf(aim.x, 0.5), "ay": snappedf(aim.y, 0.5),
-			"atk": Input.is_action_pressed("attack"), "rmb": Input.is_action_pressed("skill_2"), "q": pending_q_skill,
+			"atk": input_pressed(&"attack"), "rmb": input_pressed(&"skill_2"), "q": pending_q_skill,
 			"slot": pending_hotbar_slot}
 		pending_q_skill = false
 		pending_rmb_skill = false
@@ -251,6 +251,7 @@ func _step_move(delta: float, direction: Vector2, input: Dictionary) -> void:
 			_step_revert()
 
 func _begin(m: String, anim: String) -> void:
+	training_action(&"basic" if m == "combo" else &"skill" if m == "transform" else &"other")
 	move = m
 	move_t = 0.0
 	is_casting_skill = true
@@ -326,7 +327,7 @@ func _swing_hit(c: Dictionary) -> void:
 # ------------------------------------------------------------------ Right Click: Twin Barrels
 func _start_shoot() -> void:
 	_fired = false
-	var cdr := PerkManager.get_cooldown_reduction() if get_node_or_null("/root/PerkManager") != null else 0.0
+	var cdr := PerkManager.get_cooldown_reduction() if gameplay_perks() != null else 0.0
 	rmb_cd = (shoot_cooldown * (1.0 - cdr)) / _rate()
 	_face_aim()
 	_begin("shoot", "shoot")

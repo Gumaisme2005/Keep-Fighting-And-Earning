@@ -99,6 +99,11 @@ var air_shot_range: float = 190.0
 
 var pending_page: int = 0
 var pending_eat: bool = false
+
+func clear_training_input() -> void:
+	super.clear_training_input()
+	pending_page = 0
+	pending_eat = false
 var rng := RandomNumberGenerator.new()
 
 var _cast_move: String = ""
@@ -125,7 +130,7 @@ func _ready() -> void:
 		cooldowns[m] = 0.0
 	super._ready()
 	var seed_str := "DORAEMON"
-	var gm = get_node_or_null("/root/GameManager")
+	var gm = gameplay_manager()
 	if gm != null:
 		seed_str = gm.current_seed + ":" + str(gm.current_level)
 		_eat_floor_level = int(gm.current_level)
@@ -170,7 +175,7 @@ func _set_flip(left: bool) -> void:
 # ------------------------------------------------------------------ input
 func _unhandled_input(event: InputEvent) -> void:
 	super._unhandled_input(event)
-	if is_dead or (get_node_or_null("/root/GameManager") != null and GameManager.is_replaying):
+	if is_dead or (gameplay_manager() != null and GameManager.is_replaying):
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -206,7 +211,7 @@ func _physics_process(delta: float) -> void:
 	_sync_eat_floor()
 	_tick_events(delta)
 
-	var gm = get_node_or_null("/root/GameManager")
+	var gm = gameplay_manager()
 	var replaying: bool = gm != null and gm.is_replaying
 	var f: Dictionary = {}
 	if replaying:
@@ -216,12 +221,12 @@ func _physics_process(delta: float) -> void:
 		else:
 			gm.is_replaying = false
 			if get_tree():
-				get_tree().call_group("game_ui", "show_banner", "COMBAT REPLAY CONCLUDED", Color(0.4, 1.0, 0.6))
+				gameplay_feedback(&"show_banner", ["COMBAT REPLAY CONCLUDED", Color(0.4, 1.0, 0.6)])
 	else:
-		var dir_in := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-		var aim := get_global_mouse_position() - global_position
+		var dir_in := input_direction()
+		var aim := get_aim_world_position() - global_position
 		f = {"dx": snappedf(dir_in.x, 0.01), "dy": snappedf(dir_in.y, 0.01), "ax": snappedf(aim.x, 0.5), "ay": snappedf(aim.y, 0.5),
-			"atk": Input.is_action_pressed("attack"), "rmb": Input.is_action_pressed("skill_2"), "q": pending_q_skill,
+			"atk": input_pressed(&"attack"), "rmb": input_pressed(&"skill_2"), "q": pending_q_skill,
 			"slot": pending_hotbar_slot, "pg": pending_page, "eat": pending_eat}
 		pending_q_skill = false
 		pending_rmb_skill = false
@@ -385,7 +390,7 @@ func _use(move: String) -> void:
 	var info: Array = MOVES[move]
 	if power < float(info[5]):
 		if get_tree():
-			get_tree().call_group("game_ui", "spawn_damage_number", global_position + Vector2(0, -30), int(info[5]), Color(0.5, 0.7, 1.0))
+			gameplay_feedback(&"spawn_damage_number", [global_position + Vector2(0, -30), int(info[5]), Color(0.5, 0.7, 1.0)])
 		cooldowns[move] = 0.5
 		return
 	_cast_aim = current_aim_offset
@@ -404,6 +409,7 @@ func _use(move: String) -> void:
 	cooldowns[move] = get_effective_attack_cooldown(base_cd) if move == String(current_page()["lmb"]) else base_cd
 
 func _begin_cast(move: String, pose: String, release: float, lock: float) -> void:
+	training_action(&"basic" if move == "air_cannon" else &"skill" if move.begins_with("friend_") else &"other")
 	_cast_move = move
 	_cast_t = 0.0
 	_cast_fired = false
@@ -668,7 +674,7 @@ func _mantle_counter(amount: int) -> void:
 		_fx("mantle_wave", Util.hit_point(t), 0.9, false, 0.3)
 		Util.hit(self, t, amount * 2)
 	if get_tree():
-		get_tree().call_group("game_ui", "spawn_damage_number", global_position + Vector2(0, -30), amount * 2, Color(1.0, 0.5, 0.8))
+		gameplay_feedback(&"spawn_damage_number", [global_position + Vector2(0, -30), amount * 2, Color(1.0, 0.5, 0.8)])
 
 # ------------------------------------------------------------------ Q: friends & supers
 func _on_q() -> void:
@@ -679,7 +685,7 @@ func _on_q() -> void:
 		_cast_aim = current_aim_offset
 		var friend := String(FRIENDS[friend_index])
 		friend_index = (friend_index + 1) % FRIENDS.size()
-		var cdr := PerkManager.get_cooldown_reduction() if get_node_or_null("/root/PerkManager") != null else 0.0
+		var cdr := PerkManager.get_cooldown_reduction() if gameplay_perks() != null else 0.0
 		friend_cd = FRIEND_COOLDOWN * (1.0 - cdr)
 		_begin_cast("friend_" + friend, "summon", 0.15, 0.4)
 
@@ -727,7 +733,7 @@ func _start_super(sup: String) -> void:
 		_cast_bars = clampi(int(power / BAR), 1, 3)
 	power -= BAR * _cast_bars
 	if get_tree():
-		get_tree().call_group("game_ui", "show_banner", "DORAEMON SUPER — " + String(info[0]).to_upper(), Color(0.45, 0.8, 1.0))
+		gameplay_feedback(&"show_banner", ["DORAEMON SUPER — " + String(info[0]).to_upper(), Color(0.45, 0.8, 1.0)])
 	match sup:
 		"uradoraman":
 			_enter_mode("uradora_dash", {"dir": _aim_dir()})

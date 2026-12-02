@@ -4,13 +4,13 @@ cd /d "%~dp0"
 
 title Keep Fighting And Earning - Automated Test Suite
 
-set "GODOT_BIN=B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64_console.exe"
+if not defined GODOT_BIN set "GODOT_BIN=B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64_console.exe"
 if not exist "!GODOT_BIN!" (
     set "GODOT_BIN=B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64.exe"
 )
 if not exist "!GODOT_BIN!" (
     for %%I in (godot.exe godot4.exe) do (
-        if not "!GODOT_BIN!"=="" set "GODOT_BIN=%%~$PATH:I"
+        if not "%%~$PATH:I"=="" set "GODOT_BIN=%%~$PATH:I"
     )
 )
 if not exist "!GODOT_BIN!" (
@@ -26,6 +26,16 @@ echo   Godot: !GODOT_BIN!
 echo ==================================================================
 
 echo.
+echo [Tutorial] Running Tutorial gameplay in an isolated project and save profile...
+if not defined PYTHON_BIN set "PYTHON_BIN=python"
+"!PYTHON_BIN!" tests\run_tutorial_verification.py --godot "!GODOT_BIN!" --cross-fps --suites test_tutorial_framework test_tutorial_movement test_tutorial_combat test_tutorial_hero_skills test_tutorial_inventory test_tutorial_survival test_tutorial_inventory_isolation test_tutorial_end_to_end test_tutorial_hall_integration test_tutorial_ui test_tutorial_input_isolation test_tutorial_recovery test_tutorial_persistence test_tutorial_dungeon_entry test_tutorial_transition_safety test_tutorial_final_regression test_tutorial_pyrois_probe
+if errorlevel 1 exit /b 1
+"!PYTHON_BIN!" tests\run_tutorial_cold_relaunch.py --godot "!GODOT_BIN!"
+if !ERRORLEVEL! NEQ 0 (
+    echo [FAILED] Tutorial gameplay failed or did not complete.
+    exit /b 1
+)
+
 echo [1/26] Running Unit Tests (UT-01 .. UT-13)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_dungeon_generator_unit.tscn"
 if !ERRORLEVEL! NEQ 0 (
