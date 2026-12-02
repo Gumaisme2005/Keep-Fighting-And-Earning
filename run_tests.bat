@@ -4,13 +4,13 @@ cd /d "%~dp0"
 
 title Keep Fighting And Earning - Automated Test Suite
 
-set "GODOT_BIN=B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64_console.exe"
+if not defined GODOT_BIN set "GODOT_BIN=B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64_console.exe"
 if not exist "!GODOT_BIN!" (
     set "GODOT_BIN=B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64.exe"
 )
 if not exist "!GODOT_BIN!" (
     for %%I in (godot.exe godot4.exe) do (
-        if not "!GODOT_BIN!"=="" set "GODOT_BIN=%%~$PATH:I"
+        if not "%%~$PATH:I"=="" set "GODOT_BIN=%%~$PATH:I"
     )
 )
 if not exist "!GODOT_BIN!" (
