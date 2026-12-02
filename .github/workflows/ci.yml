@@ -32,6 +32,25 @@ jobs:
       - name: Verify Issue 75 evidence runner rejects incomplete or failed suites
         run: python3 -m unittest discover -s tests -p test_issue75_runner.py -v
 
+      - name: Verify Tutorial evidence runner rejects incomplete or failed suites
+        run: python3 -m unittest discover -s tests -p test_tutorial_runner.py -v
+
+      - name: Run Tutorial Framework with Disposable Save Data
+        timeout-minutes: 10
+        run: python3 tests/run_tutorial_verification.py --godot godot --suites test_tutorial_framework
+
+      - name: Run Tutorial Movement and Combat at 30 and 144 FPS
+        timeout-minutes: 20
+        run: python3 tests/run_tutorial_verification.py --godot godot --cross-fps --suites test_tutorial_movement test_tutorial_combat test_tutorial_hero_skills
+
+      - name: Run Tutorial Inventory, Survival, Isolation and End-to-End at 30 and 144 FPS
+        timeout-minutes: 25
+        run: python3 tests/run_tutorial_verification.py --godot godot --cross-fps --suites test_tutorial_inventory test_tutorial_survival test_tutorial_inventory_isolation test_tutorial_end_to_end
+
+      - name: Run Tutorial Hall, UI, Input, Recovery, Persistence and Dungeon Entry at 30 and 144 FPS
+        timeout-minutes: 30
+        run: python3 tests/run_tutorial_verification.py --godot godot --cross-fps --suites test_tutorial_hall_integration test_tutorial_ui test_tutorial_input_isolation test_tutorial_recovery test_tutorial_persistence test_tutorial_dungeon_entry
+
       - name: 1. Run Dungeon Generator Unit Tests (UT-01 .. UT-13)
         run: |
           godot --headless "res://tests/test_dungeon_generator_unit.tscn"
@@ -405,6 +424,17 @@ jobs:
           godot --headless "res://tests/test_hero_sfx.tscn" 2>&1 | tee "$RUNNER_TEMP/hero_sfx.log"
           if grep -Eq '^(SCRIPT ERROR:|ERROR:)' "$RUNNER_TEMP/hero_sfx.log"; then exit 1; fi
 
+      - name: Upload Tutorial Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-existing-evidence
+          include-hidden-files: true
+          path: |
+            .godot/tutorial_verification/run-*/results.json
+            .godot/tutorial_verification/run-*/source_manifest.json
+            .godot/tutorial_verification/run-*/*.log
+
       - name: Upload Benchmark Evidence Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -413,3 +443,32 @@ jobs:
             benchmark_output.log
             docs/BENCHMARK_REPORT.md
             docs/SEED_BUG_ISSUES.md
+
+  tutorial-final-safety:
+    name: Tutorial Final Safety and Cold Relaunch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+      - name: Import final safety project cache
+        run: godot --headless --editor --import --quit
+      - name: Verify transition failures, lifecycle stress and Pyrois timing at 30 and 144 FPS
+        timeout-minutes: 20
+        run: python3 tests/run_tutorial_verification.py --godot godot --cross-fps --suites test_tutorial_transition_safety test_tutorial_final_regression test_tutorial_pyrois_probe
+      - name: Verify completion across independent cold app processes
+        timeout-minutes: 10
+        run: python3 tests/run_tutorial_cold_relaunch.py --godot godot
+      - name: Upload Final Safety Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-final-safety-evidence
+          include-hidden-files: true
+          path: |
+            .godot/tutorial_verification/run-*/results.json
+            .godot/tutorial_verification/run-*/source_manifest.json
+            .godot/tutorial_verification/run-*/profile.json
+            .godot/tutorial_verification/run-*/*.log
