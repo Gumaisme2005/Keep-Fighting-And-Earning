@@ -83,7 +83,9 @@ func _ready() -> void:
 		if index == 4: actor.guarding = true
 		if index == 5: actor._mode = "door"
 		if index == 6: actor._untouchable = true
-		if index == 7: actor.form = "upgraded"
+		if index == 7:
+			actor.form = "upgraded"
+			actor.form_immune_time = 1.0
 		original = [actor.hp, actor.current_armor]
 		actor.take_damage(999)
 		check([actor.hp, actor.current_armor] == original, "SUR-06 hero override %d blocks lethal damage" % index)
