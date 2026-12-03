@@ -427,6 +427,16 @@ jobs:
           godot --headless "res://tests/test_hero_sfx.tscn" 2>&1 | tee "$RUNNER_TEMP/hero_sfx.log"
           if grep -Eq '^(SCRIPT ERROR:|ERROR:)' "$RUNNER_TEMP/hero_sfx.log"; then exit 1; fi
 
+      - name: 32. Run Enemy Attack Animation & Hitbox Sync Tests (Issue #105) at 30 and 144 Render FPS
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fps in 30 144; do
+            godot --headless --max-fps "$fps" "res://tests/test_enemy_attack_timing.tscn" 2>&1 | tee "$RUNNER_TEMP/enemy_attack_timing_${fps}.log"
+            if grep -Eq '^[[:space:]]*(SCRIPT ERROR:|ERROR:|\[FAIL\]|\[RUNTIME\])' "$RUNNER_TEMP/enemy_attack_timing_${fps}.log"; then exit 1; fi
+            grep -Eq 'ATTACK TIMING RESULTS: [0-9]+ PASSED, 0 FAILED$' "$RUNNER_TEMP/enemy_attack_timing_${fps}.log"
+          done
       - name: Upload Tutorial Evidence
         if: always()
         uses: actions/upload-artifact@v4

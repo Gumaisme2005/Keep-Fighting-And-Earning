@@ -2,6 +2,8 @@ extends BaseEnemy
 
 const TacticalController = preload("res://Scene/Enemies/AI/OrcTacticalController.gd")
 const NavigationCache = preload("res://Scene/Enemies/AI/TacticalNavigationCache.gd")
+const ATTACK_HIT_START_FRAME: int = 3
+const ATTACK_HIT_END_FRAME: int = 4
 var _tactical_ai: TacticalController
 var _navigation: NavigationCache
 
@@ -15,6 +17,8 @@ func _ready() -> void:
 	axe_collision.disabled = true
 	axe_hitbox.position = Vector2(0, -7)
 	axe_hitbox.scale = Vector2.ONE
+	if animated_sprite != null and not animated_sprite.frame_changed.is_connected(_on_animated_sprite_2d_frame_changed):
+		animated_sprite.frame_changed.connect(_on_animated_sprite_2d_frame_changed)
 	_tactical_ai = TacticalController.new(self)
 	_navigation = NavigationCache.new(self)
 
@@ -22,6 +26,7 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	_tactical_ai.advance_tick()
 	if not is_active or is_dead or animated_sprite.animation == &"hurt":
+		_set_attack_hitbox_active(axe_collision, false, true)
 		_navigation.invalidate()
 		return
 	if not is_instance_valid(player) or player.is_queued_for_deletion():
@@ -52,13 +57,22 @@ func _physics_process(_delta: float) -> void:
 
 
 func attack() -> void:
-	is_attacking = true
+	axe_collision.disabled = true
 	if is_instance_valid(player):
 		var direction := global_position.direction_to(player.global_position)
 		if direction != Vector2.ZERO:
 			axe_hitbox.rotation = direction.angle()
-	animated_sprite.play("attack")
-	axe_collision.disabled = false
+	_start_melee_attack_animation(&"attack")
+
+
+func _sync_attack_hitbox() -> void:
+	var in_attack_anim := animated_sprite != null and animated_sprite.animation == &"attack"
+	var should_enable := _is_animation_in_hit_window(&"attack", ATTACK_HIT_START_FRAME, ATTACK_HIT_END_FRAME)
+	_set_attack_hitbox_active(axe_collision, should_enable, not in_attack_anim)
+
+
+func _on_animated_sprite_2d_frame_changed() -> void:
+	_sync_attack_hitbox()
 
 
 func _on_hurt() -> void:
