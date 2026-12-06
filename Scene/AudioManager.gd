@@ -22,6 +22,7 @@ const SFX_PATHS: Dictionary = {
 const YUGI_AUDIO_DIR := "res://Assets/Audio/Yugi/"
 const MIYABI_AUDIO_DIR := "res://Assets/Audio/Miyabi/"
 const LUONG_THO_AUDIO_DIR := "res://Assets/Audio/LuongTho/"
+const ADA_WONG_AUDIO_DIR := "res://Assets/Audio/AdaWong/"
 const HERO_SFX_PATHS: Dictionary = {
 	"yugi_summon": [YUGI_AUDIO_DIR + "yugi_summon.wav"],
 	"yugi_slash": [YUGI_AUDIO_DIR + "yugi_slash.wav"],
@@ -57,6 +58,11 @@ const HERO_SFX_PATHS: Dictionary = {
 	"lt_revert": [LUONG_THO_AUDIO_DIR + "lt_revert.wav"],
 	"lt_block": [LUONG_THO_AUDIO_DIR + "lt_block.wav"],
 	"lt_draw": [LUONG_THO_AUDIO_DIR + "lt_draw.wav"],
+	"ada_shot": [ADA_WONG_AUDIO_DIR + "ada_shot.wav"],
+	"ada_fan_kick": [ADA_WONG_AUDIO_DIR + "ada_fan_kick.wav"],
+	"ada_takedown_leap": [ADA_WONG_AUDIO_DIR + "ada_takedown_leap.wav"],
+	"ada_takedown_snap": [ADA_WONG_AUDIO_DIR + "ada_takedown_snap.wav"],
+	"ada_takedown_boss": [ADA_WONG_AUDIO_DIR + "ada_takedown_boss.wav"],
 }
 ## Lời thoại: phát trên một kênh riêng, câu mới thay câu đang nói (không chồng tiếng).
 const VOICE_PATHS: Dictionary = {

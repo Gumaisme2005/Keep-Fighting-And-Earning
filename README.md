@@ -82,6 +82,7 @@ The game features 8 playable heroes. All base statistics below match `Scene/Bala
 | <img src="docs/images/hero_doraemon.png" width="56" height="56" alt="Doraemon" /> | 5 | **Doraemon** | Gadget Cat of the 22nd Century | 5 | 2 | 1 | 150.0 | 4D Pocket (20 gadgets, 6 friend assists, 10 supers) |
 | <img src="docs/images/hero_miyabi.png" width="56" height="56" alt="Hoshimi Miyabi" /> | 6 | **Hoshimi Miyabi** | Frost Swordswoman | 4 | 2 | 1 | 160.0 | Frostbound Blade, dash slash, ice spikes, ice spirit |
 | <img src="docs/images/hero_luong_tho.png" width="56" height="56" alt="Luong Tho" /> | 7 | **Luong Tho** | Twin Gunblade Duelist | 5 | 2 | 1 | 155.0 | Twin Tonfa-Gunblades, Twin Barrels, White Moon form |
+| <img src="docs/images/hero_ada_wong.png" width="56" height="56" alt="Ada Wong" /> | 8 | **Ada Wong** | Crimson Espionage Agent | 4 | 2 | 1 | 168.0 | Blacktail Silenced Pistol, 180-Degree Fan Kick, Crimson Neck-Clamp Takedown |
 
 ### 3.2 Hero Profiles and Ability Breakdown
 
@@ -124,6 +125,11 @@ The game features 8 playable heroes. All base statistics below match `Scene/Bala
 - **Primary Attack (LMB)**: Three-step melee combo (Stab, Twin Swing, and Ground Smash dealing 2x damage with daze).
 - **Secondary Action (RMB - Twin Barrels)**: Fires both barrels along the aim line (2 rounds, hold to continue firing; 0.8s cooldown).
 - **Special Skill (Q - White Moon)**: Transforms into the white-haired form for 12.0 seconds, granting full damage immunity for the first 2.5 seconds and 30% damage reduction for the remaining 9.5 seconds (valid hits deal at least 1 damage), alongside +1 damage per hit, +25% attack speed, +20% movement speed, and piercing rounds. Base cooldown is 24.0 seconds with a skill-specific 30% Cooldown Reduction cap (minimum 16.8 seconds).
+
+#### 8. Ada Wong (Crimson Espionage Agent)
+- **Primary Attack (LMB - Blacktail Silenced Pistol)**: Fires high-velocity silenced pistol rounds along the aim direction (0.28s cooldown, 380 px/s speed, 240 px range).
+- **Secondary Action (RMB - 180-Degree Fan Kick)**: Executes a 180-degree crimson spinning roundhouse sweep with brief invulnerability frames, dealing 2x damage, knocking enemies back, and dazing them for 0.9s (3.0s cooldown).
+- **Special Skill (Q - Crimson Neck-Clamp Takedown)**: Vaults with full invulnerability onto a visible enemy within 110 px and clamps their neck in a spinning hurricanrana. Instantly executes regular enemies, or deals 50% of max HP damage to Bosses (22.0s base cooldown with a 30% CDR cap; does not consume cooldown if no valid target is in range).
 
 ---
 
