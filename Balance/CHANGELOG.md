@@ -28,3 +28,21 @@
 3. **Doraemon – Dorayaki:** Tăng hồi chiêu từ 12 lên 20 giây; bỏ khả năng nhận 40 Power miễn phí, chỉ giữ hồi 1 HP. Giới hạn 2 lần sử dụng mỗi tầng và không cho phép kích hoạt khi HP đầy. Giữ nguyên Gadget và Super.
 
 4. **Thống nhất ngôn ngữ:** Chuyển tên và mô tả của 30 Perk sang tiếng Anh; chuẩn hóa độ hiếm, giao diện chọn Perk và nội dung liên quan trong Mage Shop/HUD. Không thay đổi ID hoặc hiệu ứng của Perk.
+
+
+## [v1.2] — 2026-12-06
+
+**Trạng thái:** Proposed — Chưa triển khai  
+**Chi tiết:** [Pull Request #111](https://github.com/Gumaisme2005/Keep-Fighting-And-Earning/pull/111)
+
+Đề xuất cân bằng nhân vật mới **Ada Wong**, tập trung giảm khả năng spam đòn đánh thường, hạn chế khống chế liên tục và điều chỉnh sức mạnh kỹ năng kết liễu, gồm 4 thay đổi:
+
+1. **Basic Attack – Blacktail Pistol:** Tăng thời gian giữa các phát bắn từ 0,28 lên 0,40 giây, hạn chế spam đòn đánh thường liên tục nhưng vẫn giữ lối chơi sát thủ tầm xa.
+
+2. **Fan Kick (RMB):** Tăng cooldown từ 3 lên 5 giây; giảm thời gian choáng từ 0,9 xuống 0,5 giây và khoảng cách đẩy lùi từ 36 xuống 24px. Giữ nguyên sát thương 2 lần đòn đánh thường.
+
+3. **Khả năng miễn nhiễm sát thương:** Giới hạn thời gian miễn sát thương của Fan Kick còn 0,15 giây đầu thay vì khoảng 65% thời lượng animation, giảm khả năng né sát thương liên tục khi sử dụng kỹ năng.
+
+4. **Takedown (Q):** Chỉ kết liễu quái thường khi HP còn tối đa 35%; nếu cao hơn, gây sát thương bằng 3 lần đòn đánh thường. Giảm sát thương lên Boss từ 50% xuống 20% HP tối đa, giới hạn 30 damage mỗi lần. Giữ cooldown 22 giây và trần CDR riêng 30%, đồng thời đảm bảo kỹ năng không bỏ qua cơ chế miễn nhiễm của Boss.
+
+**Mục tiêu:** Giữ bản sắc sát thủ cơ động của Ada Wong, đồng thời hạn chế khả năng spam, khống chế và kết liễu mục tiêu quá dễ dàng. Các thông số trên cần được playtest trước khi áp dụng chính thức.
