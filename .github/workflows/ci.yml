@@ -104,6 +104,10 @@ jobs:
         run: |
           godot --headless "res://tests/test_luong_tho.tscn"
 
+      - name: 11b. Run Ada Wong Hero Tests
+        run: |
+          godot --headless "res://tests/test_ada_wong.tscn"
+
       - name: 12. Run Projectile Obstacles Tests
         run: |
           godot --headless "res://tests/test_projectile_obstacles.tscn"

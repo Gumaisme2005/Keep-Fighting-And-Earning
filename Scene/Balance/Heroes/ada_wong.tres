@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="HeroBalanceData" format=3]
+
+[ext_resource type="Script" path="res://Scene/Balance/HeroBalanceData.gd" id="1_hero"]
+
+[resource]
+script = ExtResource("1_hero")
+id = "ada_wong"
+name = "Ada Wong"
+index = 8
+role = "Crimson Espionage Agent"
+weapon = "Blacktail Silenced Pistol & Martial Arts"
+skill_icon = "skill_aim"
+hp = 4
+armor = 2
+speed = 168
+attack_cooldown = 0.28
+skill_cooldown = 22
+lore = "An enigmatic espionage agent clad in her signature RE4 crimson dress. Left Click fires precision silenced pistol rounds; Right Click executes a 180-degree Fan Kick that knocks back and dazes nearby foes; Q vaults onto a target for a Hurricanrana Neck-Clamp Takedown."
+skill_q = "Crimson Neck-Clamp Takedown — Key Q: Vault onto a targeted foe in range, clamping their neck with a spinning hurricanrana. Instantly executes regular enemies, or deals 50% max HP damage to Bosses. Cooldown: 22s (max 30% CDR)."
+skill_rmb = "180-Degree Fan Kick — Right Click: Spin 180 degrees in a crimson crescent sweep dealing 2x damage, knocking enemies back, and dazing them for 0.9s. Cooldown: 3.0s."
+custom_stats = {
+"bullet_range": 240.0,
+"bullet_speed": 380.0,
+"fan_kick_cooldown": 3.0,
+"fan_kick_daze": 0.9,
+"fan_kick_knockback": 36.0,
+"fan_kick_mult": 2,
+"fan_kick_radius": 52.0,
+"takedown_boss_hp_ratio": 0.5,
+"takedown_range": 110.0
+}
