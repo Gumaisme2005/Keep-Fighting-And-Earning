@@ -1,0 +1,66 @@
+# [SPK-14] [UI] Ada Wong's character sprite appears oversized in the character selection hall
+
+**Issue Type:** Bug  
+**Priority:** Low  
+**Bug Type:** Visual / UI / Character Scaling  
+**Status:** To Do
+
+### Preconditions
+
+- The game is running with the Ada Wong character branch.
+- Ada Wong has been registered as the ninth playable character.
+- The player is on the character selection screen in the Guild Hall.
+- All character preview sprites are visible.
+
+### Steps to Reproduce
+
+1. Launch the game.
+2. Select **START** from the main menu.
+3. Enter the Guild Hall character selection screen.
+4. Locate Ada Wong among the available playable characters.
+5. Observe Ada Wong's sprite dimensions relative to the other characters.
+6. Compare the character's height, position, and visual proportions with the existing character roster.
+7. Try selecting Ada Wong and verify whether the oversized sprite affects character selection or nearby UI elements.
+
+### Expected Result
+
+- Ada Wong's character sprite is displayed at a visually consistent scale relative to the other playable characters.
+- The sprite fits within the intended character selection area.
+- The character's feet, visual position, and selection area are properly aligned.
+- Ada Wong's sprite does not unnecessarily overlap nearby characters or UI elements.
+- Adjustments to the Guild Hall preview do not change the character's size during gameplay.
+
+### Actual Result
+
+- Ada Wong's character sprite appears significantly larger than the other playable characters in the Guild Hall.
+- The oversized sprite disrupts the visual consistency of the character selection screen.
+- The character occupies excessive space compared with the surrounding roster.
+- The resulting layout appears disproportionate and visually unbalanced.
+
+### Test Case Result
+
+- **Result:** FAIL — Reported during exploratory UI testing.
+- **Testing Type:** Exploratory / UI / Visual Testing.
+- **Related Automated Tests:** `tests/test_hall_select.gd`.
+- **Regression Testing:** Required after adjusting the Guild Hall character sprite.
+
+### Notes
+
+- The Ada Wong character preview is created in `Scene/Map/GuildHall/guild_hall.gd`, particularly `_ensure_ada_wong_statue()`.
+- The Hall sprite currently uses `statue.scale = Vector2(0.75, 0.75)`.
+- The gameplay sprite uses `AdaSprites.SCALE = 0.32`, making the Hall scale approximately 2.34 times the gameplay scale.
+- This scaling difference is a possible cause of the oversized appearance and should be investigated.
+- Adjust the Guild Hall preview scale independently from the gameplay character scale.
+- Verify sprite offset, pivot, feet alignment, and the placement of Ada Wong's Hall statue.
+- Ensure that the character's collision and selection areas remain correctly aligned after resizing.
+- Verify that the camera focus and character information panel still work correctly.
+- Compare Ada Wong with all existing characters to maintain visual consistency across the roster.
+- Confirm that the modification does not affect gameplay animations, character movement, or combat hitboxes.
+
+### Evidence
+
+- Screenshot of the character selection hall showing the oversized character sprite.
+- Screenshot recorded on 2026-12-06.
+- Related Pull Request: https://github.com/Gumaisme2005/Keep-Fighting-And-Earning/pull/111
+
+**Status:** To Do
