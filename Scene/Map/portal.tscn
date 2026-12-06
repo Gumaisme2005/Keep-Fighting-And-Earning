@@ -54,8 +54,8 @@ animations = [{
 }]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_1vivr"]
-radius = 9.0
-height = 60.0
+radius = 22.0
+height = 68.0
 
 [node name="Portal" type="Area2D" unique_id=576914260]
 position = Vector2(-1, 0)
@@ -70,7 +70,8 @@ autoplay = "idle"
 frame_progress = 0.8601286
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=279220936]
-position = Vector2(1, -29)
+position = Vector2(0, -24)
 shape = SubResource("CapsuleShape2D_1vivr")
 
 [connection signal="body_entered" from="." to="." method="_on_body_entered"]
+[connection signal="body_exited" from="." to="." method="_on_body_exited"]
