@@ -1,0 +1,63 @@
+# [SPK-13] [Combat] Ada Wong's bullets spawn from below the character instead of the pistol muzzle
+
+**Issue Type:** Bug  
+**Priority:** Medium  
+**Bug Type:** Visual / Combat / Projectile Animation  
+**Status:** To Do
+
+### Preconditions
+
+- The game is running with the Ada Wong character branch.
+- Ada Wong is selected as the playable character.
+- The player is in an area where normal attacks can be performed.
+- No stun, death, or other action-blocking state is active.
+
+### Steps to Reproduce
+
+1. Start the game and select Ada Wong.
+2. Enter the Dungeon or an area where combat is available.
+3. Stand still and aim to the right.
+4. Press or hold the left mouse button to fire the Blacktail pistol.
+5. Observe the position where the projectile first appears relative to Ada Wong's hand and pistol.
+6. Repeat while aiming left, moving, and changing the firing direction.
+7. Compare the projectile spawn position with the visible pistol muzzle during the shooting animation.
+
+### Expected Result
+
+- The projectile originates from Ada Wong's pistol muzzle, not her feet or lower body.
+- The projectile spawn position aligns with the visible shooting animation.
+- The muzzle position remains correct when the character faces left or right.
+- Firing while moving does not cause the projectile to appear detached from the weapon.
+- The projectile's collision, trajectory, range, and damage remain consistent with the intended combat mechanics.
+
+### Actual Result
+
+- The projectile appears to originate from the lower part of Ada Wong's character sprite, near the feet, rather than the pistol muzzle.
+- The projectile spawn position does not visually match the weapon's location during the shooting animation.
+- The mismatch reduces visual clarity and makes the shooting animation appear unnatural.
+- The issue is noticeable during repeated normal attacks.
+
+### Test Case Result
+
+- **Result:** FAIL — Reported during exploratory gameplay testing.
+- **Testing Type:** Exploratory / Combat / Visual Testing.
+- **Related Automated Tests:** `tests/test_ada_wong.gd` (AW-08, AW-09).
+- **Regression Testing:** Required after correcting the projectile spawn position.
+
+### Notes
+
+- The projectile is created in `Scene/Character/AdaWong/ada_wong.gd`, particularly `_fire_bullet()` and `frame_point()`.
+- `Scene/Character/AdaWong/AdaSprites.gd` defines `BULLET_SPAWN = Vector2(120, 85)`, `PIVOT = Vector2(64, 132)`, and `SCALE = 0.32`.
+- The issue may be caused by a mismatch between the sprite's visual pistol position and the configured projectile spawn coordinates.
+- Verify sprite pivot, muzzle coordinates, scaling, and horizontal flipping.
+- Check the fallback spawn position used when the calculated muzzle position intersects a wall.
+- Adjust projectile spawning so it follows the actual pistol muzzle during the attack animation.
+- Verify that the correction does not affect the Blacktail pistol's damage, attack cooldown, range, or collision behavior.
+- Add regression coverage for firing in different directions and while moving.
+
+### Evidence
+
+- Gameplay recording demonstrating the incorrect projectile origin.
+- Attach the relevant Ada Wong gameplay video recorded on 2026-12-06.
+
+**Status:** To Do
