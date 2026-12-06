@@ -264,3 +264,58 @@
 - Further verification is required to identify the exact enemy type and attack impact frame.
 - Regression testing is pending after the issue is fixed.
 - Existing test case execution statuses remain unchanged.
+
+## 2026-12-06
+
+### QA
+- Performed exploratory combat and UI testing on the newly introduced playable character **Ada Wong** from [Pull Request #111](https://github.com/Gumaisme2005/Keep-Fighting-And-Earning/pull/111).
+- Identified an issue where Ada Wong's pistol projectiles appear to spawn from the lower part of the character instead of the pistol muzzle.
+- Identified a visual scaling issue where the character sprite associated with Ada Wong appears oversized in the Guild Hall character selection screen.
+- Reviewed the relevant character animation, projectile spawning, and Guild Hall sprite configuration to identify possible causes.
+- Captured gameplay recordings and a screenshot to document the observed issues.
+
+### Bug
+
+**Bug 1: Ada Wong Projectile Spawn Position (SPK-13)**
+
+- **Jira Bug (proposed):** [Combat] Ada Wong's bullets spawn from below the character instead of the pistol muzzle.
+- **Bug Type:** Visual / Combat / Projectile Animation.
+- **Priority:** Medium.
+- **Affected Module:** Ada Wong / Blacktail Pistol / Projectile System.
+- **Testing Type:** Exploratory / Combat / Visual Testing.
+- **Related Automated Tests:** AW-08, AW-09.
+- **Test Result:** FAIL.
+- **Status:** To Do.
+- **Notes:** The projectile spawn coordinates may be inconsistent with the pistol muzzle position in the character animation. Sprite pivot, scaling, horizontal flipping, and projectile origin require further verification.
+
+**Bug 2: Oversized Character Sprite in Guild Hall (SPK-14)**
+
+- **Jira Bug (proposed):** [UI] Ada Wong's character sprite appears oversized in the character selection hall.
+- **Bug Type:** Visual / UI / Character Scaling.
+- **Priority:** Low.
+- **Affected Module:** Guild Hall / Character Selection.
+- **Testing Type:** Exploratory / UI Testing.
+- **Related Automated Tests:** `tests/test_hall_select.gd`.
+- **Test Result:** FAIL.
+- **Status:** To Do.
+- **Notes:** The Guild Hall preview uses a larger sprite scale than the gameplay character. Verify the display scale, sprite offset, pivot alignment, and consistency with the existing character roster.
+
+### Evidence
+- **SPK-13:** `Screen Recording 2026-12-06 220109(1).mp4` — projectile animation and spawn position.
+- **SPK-14:** Screenshot of the Guild Hall character selection screen showing the oversized character sprite.
+- **Additional Recording:** `Screen Recording 2026-12-06 220350(1).mp4`.
+- **Related PR:** [#111 — Add Ada Wong](https://github.com/Gumaisme2005/Keep-Fighting-And-Earning/pull/111).
+- **QA Branch:** [qa/test-suite](https://github.com/Gumaisme2005/Keep-Fighting-And-Earning/tree/qa/test-suite).
+- **Source Code References:**
+  - `Scene/Character/AdaWong/ada_wong.gd`
+  - `Scene/Character/AdaWong/AdaSprites.gd`
+  - `Scene/Map/GuildHall/guild_hall.gd`
+
+### Progress
+- Identified and documented **2 additional visual and gameplay presentation issues** affecting Ada Wong.
+- Prepared bug reports **SPK-13** and **SPK-14** for Jira submission.
+- Identified projectile muzzle alignment and Guild Hall sprite scaling as potential causes requiring developer verification.
+- Both issues require fixes and regression testing before QA approval.
+- Existing test case execution statuses remain unchanged.
+- No gameplay source code was modified during this QA reporting activity.
+- The issues remain pending developer investigation and resolution.
