@@ -138,6 +138,12 @@ func _run() -> void:
 	get_tree().quit(1 if failed else 0)
 
 
+func _enter_impact_window(fixture: Dictionary) -> void:
+	if fixture.orc.is_attacking and fixture.orc.animated_sprite.animation == &"attack":
+		fixture.orc.animated_sprite.frame = fixture.orc.ATTACK_HIT_START_FRAME
+		fixture.orc.animated_sprite.frame_progress = 0.0
+
+
 func _matrix(hero_index: int, floor_number: int) -> void:
 	var probe := _arena(hero_index, floor_number)
 	var attack_range: float = probe.orc.attack_range
@@ -152,8 +158,14 @@ func _matrix(hero_index: int, floor_number: int) -> void:
 			var offset: Vector2 = DIRECTIONS[direction_name] * distance
 			fixture.hero.position = fixture.orc.position + offset
 			_observe(fixture)
+			var windup_disabled := true
 			for tick in range(CONTACT_TICKS):
 				await _step(fixture)
+				if tick == 0 and fixture.orc.is_attacking and fixture.orc.animated_sprite.animation == &"attack":
+					windup_disabled = fixture.orc.axe_collision.disabled
+					_enter_impact_window(fixture)
+				elif fixture.contacts > 0:
+					break
 			var damaged: bool = fixture.hero.hp + fixture.hero.current_armor < fixture.health
 			# A nominal 20px diagonal can round just outside 20px after global
 			# translation. Judge the actual world-space separation, as production
@@ -165,7 +177,7 @@ func _matrix(hero_index: int, floor_number: int) -> void:
 			var valid_hit: bool = not fixture.hits.is_empty() and fixture.hits[0].is_equal_approx(offset)
 			var ok: bool = fixture.orc.player == fixture.hero and stationary
 			if eligible:
-				ok = ok and fixture.starts.size() == 1 and fixture.enabled and damaged and valid_hit \
+				ok = ok and windup_disabled and fixture.starts.size() == 1 and fixture.enabled and damaged and valid_hit \
 					and fixture.starts[0].is_equal_approx(offset)
 			else:
 				ok = ok and fixture.starts.is_empty() and not fixture.enabled and not damaged
@@ -198,18 +210,19 @@ func _obstacles() -> void:
 
 
 func _damage_time_guards() -> void:
-	# Enter through AI, then change range/LOS before the first physics contact.
+	# Enter through AI, then change range/LOS before the impact window opens.
 	for blocked in [false, true]:
 		var fixture := _arena()
 		fixture.hero.position = fixture.orc.position + Vector2.DOWN * 19.5
 		_observe(fixture)
 		fixture.orc._physics_process(1.0 / Engine.physics_ticks_per_second)
-		_check(fixture.orc.is_attacking and not fixture.orc.axe_collision.disabled,
-			"Guard fixture starts via AI")
+		_check(fixture.orc.is_attacking and fixture.orc.axe_collision.disabled,
+			"Guard fixture starts via AI with axe disabled during windup")
 		fixture.hero.position = fixture.orc.position + Vector2.DOWN * 30.0
 		if blocked:
 			fixture.hero.position = fixture.orc.position + Vector2.DOWN * 19.5
 			fixture.map.set_cell(2, Vector2i(0, 1), 0, Vector2i(1, 3))
+		_enter_impact_window(fixture)
 		for tick in range(CONTACT_TICKS):
 			await _step(fixture)
 		_check(fixture.contacts > 0 and fixture.hero.hp + fixture.hero.current_armor == fixture.health,
@@ -218,15 +231,18 @@ func _damage_time_guards() -> void:
 
 
 func _lifecycle() -> void:
-	# Orc has no delayed windup: hitbox enables immediately, and the attack
-	# animation is the repeat lock. Interrupt before its first physics contact.
+	# Orc syncs AxeHitbox to attack impact frames (PR #109 / Issue #105), and the
+	# attack animation is the repeat lock. Interrupt before its first physics contact.
 	for interruption in ["hurt", "death", "stun"]:
 		var fixture := _arena()
 		fixture.hero.position = fixture.orc.position + Vector2.DOWN * 19.5
 		_observe(fixture)
 		fixture.orc._physics_process(1.0 / Engine.physics_ticks_per_second)
+		_check(fixture.orc.is_attacking and fixture.orc.axe_collision.disabled,
+			"Windup attack entry keeps axe disabled before " + interruption)
+		_enter_impact_window(fixture)
 		_check(fixture.orc.is_attacking and not fixture.orc.axe_collision.disabled,
-			"Immediate attack entry before " + interruption)
+			"Impact frame enables axe before " + interruption)
 		if interruption == "stun":
 			var util = preload("res://Scene/Character/CombatUtil.gd")
 			fixture.orc.set_physics_process(true)

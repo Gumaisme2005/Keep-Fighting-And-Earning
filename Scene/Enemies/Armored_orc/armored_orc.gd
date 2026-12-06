@@ -1,5 +1,10 @@
 extends BaseEnemy
 
+const NORMAL_HIT_START_FRAME: int = 4
+const NORMAL_HIT_END_FRAME: int = 5
+const RAGE_HIT_START_FRAME: int = 5
+const RAGE_HIT_END_FRAME: int = 6
+
 @export var max_armor: int = 5
 var current_armor: int = 5
 @export var normal_damage: int = 1
@@ -24,15 +29,21 @@ func _ready() -> void:
 	axe_hitbox.scale = Vector2.ONE
 	rage_hitbox.position = Vector2(0, -8)
 	rage_hitbox.scale = Vector2.ONE
+	if animated_sprite != null and not animated_sprite.frame_changed.is_connected(_on_animated_sprite_2d_frame_changed):
+		animated_sprite.frame_changed.connect(_on_animated_sprite_2d_frame_changed)
 
 func _physics_process(delta: float) -> void:
 	if not is_active:
+		_set_attack_hitbox_active(axe_collision, false, true)
+		_set_attack_hitbox_active(rage_collision, false, true)
 		return
 	if player == null or not is_instance_valid(player):
 		_find_player()
 		if player == null:
 			return
 	if is_dead or (animated_sprite != null and (animated_sprite.animation == "hurt" or animated_sprite.animation == "block")):
+		_set_attack_hitbox_active(axe_collision, false, true)
+		_set_attack_hitbox_active(rage_collision, false, true)
 		return
 
 	var distance = global_position.distance_to(player.global_position)
@@ -70,7 +81,8 @@ func _physics_process(delta: float) -> void:
 		animated_sprite.play("walk")
 
 func attack():
-	is_attacking = true
+	axe_collision.disabled = true
+	rage_collision.disabled = true
 	if player != null and is_instance_valid(player):
 		var dir = global_position.direction_to(player.global_position)
 		if dir != Vector2.ZERO:
@@ -78,11 +90,20 @@ func attack():
 			rage_hitbox.rotation = dir.angle()
 
 	if current_armor > 0:
-		animated_sprite.play("attack_normal")
-		axe_collision.disabled = false
+		_start_melee_attack_animation(&"attack_normal")
 	else:
-		animated_sprite.play("attack_rage")
-		rage_collision.disabled = false
+		_start_melee_attack_animation(&"attack_rage")
+
+func _sync_attack_hitboxes() -> void:
+	var in_normal_anim := animated_sprite != null and animated_sprite.animation == &"attack_normal"
+	var in_rage_anim := animated_sprite != null and animated_sprite.animation == &"attack_rage"
+	var normal_active := _is_animation_in_hit_window(&"attack_normal", NORMAL_HIT_START_FRAME, NORMAL_HIT_END_FRAME)
+	var rage_active := _is_animation_in_hit_window(&"attack_rage", RAGE_HIT_START_FRAME, RAGE_HIT_END_FRAME)
+	_set_attack_hitbox_active(axe_collision, normal_active, not in_normal_anim)
+	_set_attack_hitbox_active(rage_collision, rage_active, not in_rage_anim)
+
+func _on_animated_sprite_2d_frame_changed() -> void:
+	_sync_attack_hitboxes()
 
 func take_damage(damage_amount: int) -> void:
 	if not is_active or is_dead:
@@ -107,10 +128,10 @@ func take_damage(damage_amount: int) -> void:
 		hp -= damage_amount
 		_spawn_damage_popup(damage_amount, Color(1.0, 0.9, 0.3))
 		if hp > 0:
-			animated_sprite.play("hurt")
 			is_attacking = false
 			axe_collision.set_deferred("disabled", true)
 			rage_collision.set_deferred("disabled", true)
+			animated_sprite.play("hurt")
 
 	if hp <= 0:
 		_die()
@@ -138,6 +159,8 @@ func _on_animated_sprite_2d_animation_finished() -> void:
 func _on_axe_hitbox_area_entered(area: Area2D) -> void:
 	if is_dead or not is_active or not is_attacking:
 		return
+	if animated_sprite != null and (animated_sprite.animation == &"hurt" or animated_sprite.animation == &"block"):
+		return
 	if area.name == "PlayerHurtbox":
 		var target = area.get_parent()
 		if target == null or not is_instance_valid(target):
@@ -150,6 +173,8 @@ func _on_axe_hitbox_area_entered(area: Area2D) -> void:
 
 func _on_rage_hitbox_area_entered(area: Area2D) -> void:
 	if is_dead or not is_active or not is_attacking:
+		return
+	if animated_sprite != null and (animated_sprite.animation == &"hurt" or animated_sprite.animation == &"block"):
 		return
 	if area.name == "PlayerHurtbox":
 		var target = area.get_parent()

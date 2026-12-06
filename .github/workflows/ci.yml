@@ -10,16 +10,19 @@ on:
 env:
   GODOT_VERSION: "4.7.2"
 
+permissions:
+  contents: read
+
 jobs:
   automated-tests-and-benchmark:
     name: Unit Tests, Property Tests and Benchmark
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Godot 4 Headless
-        uses: chickensoft-games/setup-godot@v2
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
         with:
           version: ${{ env.GODOT_VERSION }}
           use-dotnet: false
@@ -31,6 +34,25 @@ jobs:
 
       - name: Verify Issue 75 evidence runner rejects incomplete or failed suites
         run: python3 -m unittest discover -s tests -p test_issue75_runner.py -v
+
+      - name: Verify Tutorial evidence runner rejects incomplete or failed suites
+        run: python3 -m unittest discover -s tests -p test_tutorial_runner.py -v
+
+      - name: Run Tutorial Framework with Disposable Save Data
+        timeout-minutes: 10
+        run: python3 tests/run_tutorial_verification.py --godot godot --suites test_tutorial_framework
+
+      - name: Run Tutorial Movement and Combat at 30 and 144 FPS
+        timeout-minutes: 20
+        run: python3 tests/run_tutorial_verification.py --godot godot --cross-fps --suites test_tutorial_movement test_tutorial_combat test_tutorial_hero_skills
+
+      - name: Run Tutorial Inventory, Survival, Isolation and End-to-End at 30 and 144 FPS
+        timeout-minutes: 25
+        run: python3 tests/run_tutorial_verification.py --godot godot --cross-fps --suites test_tutorial_inventory test_tutorial_survival test_tutorial_inventory_isolation test_tutorial_end_to_end
+
+      - name: Run Tutorial Hall, UI, Input, Recovery, Persistence and Dungeon Entry at 30 and 144 FPS
+        timeout-minutes: 30
+        run: python3 tests/run_tutorial_verification.py --godot godot --cross-fps --suites test_tutorial_hall_integration test_tutorial_ui test_tutorial_input_isolation test_tutorial_recovery test_tutorial_persistence test_tutorial_dungeon_entry
 
       - name: 1. Run Dungeon Generator Unit Tests (UT-01 .. UT-13)
         run: |
@@ -54,7 +76,7 @@ jobs:
           for fps in 30 144; do
             godot --headless --max-fps "$fps" "res://tests/test_orc_directional_attack.tscn" 2>&1 | tee "$RUNNER_TEMP/orc_directional_${fps}.log"
             if grep -Eq '^[[:space:]]*(SCRIPT ERROR:|ERROR:|\[FAIL\]|\[RUNTIME\])' "$RUNNER_TEMP/orc_directional_${fps}.log"; then exit 1; fi
-            grep -Eq '^ORC DIRECTIONAL RESULTS: [0-9]+ PASSED, 0 FAILED$' "$RUNNER_TEMP/orc_directional_${fps}.log"
+            grep -Eq '^ORC DIRECTIONAL RESULTS: [1-9][0-9]* PASSED, 0 FAILED$' "$RUNNER_TEMP/orc_directional_${fps}.log"
             grep '^\[TRACE\]' "$RUNNER_TEMP/orc_directional_${fps}.log" > "$RUNNER_TEMP/orc_directional_${fps}.trace"
             test -s "$RUNNER_TEMP/orc_directional_${fps}.trace"
           done
@@ -421,11 +443,61 @@ jobs:
           godot --headless "res://tests/test_hero_sfx.tscn" 2>&1 | tee "$RUNNER_TEMP/hero_sfx.log"
           if grep -Eq '^(SCRIPT ERROR:|ERROR:)' "$RUNNER_TEMP/hero_sfx.log"; then exit 1; fi
 
-      - name: Upload Benchmark Evidence Artifact
+      - name: 32. Run Enemy Attack Animation & Hitbox Sync Tests (Issue #105) at 30 and 144 Render FPS
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fps in 30 144; do
+            godot --headless --max-fps "$fps" "res://tests/test_enemy_attack_timing.tscn" 2>&1 | tee "$RUNNER_TEMP/enemy_attack_timing_${fps}.log"
+            if grep -Eq '^[[:space:]]*(SCRIPT ERROR:|ERROR:|\[FAIL\]|\[RUNTIME\])' "$RUNNER_TEMP/enemy_attack_timing_${fps}.log"; then exit 1; fi
+            grep -Eq 'ATTACK TIMING RESULTS: [0-9]+ PASSED, 0 FAILED$' "$RUNNER_TEMP/enemy_attack_timing_${fps}.log"
+          done
+      - name: Upload Tutorial Evidence
+        if: always()
         uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-existing-evidence
+          include-hidden-files: true
+          path: |
+            .godot/tutorial_verification/run-*/results.json
+            .godot/tutorial_verification/run-*/source_manifest.json
+            .godot/tutorial_verification/run-*/*.log
+
+      - name: Upload Benchmark Evidence Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dungeon-benchmark-report
           path: |
             benchmark_output.log
             docs/BENCHMARK_REPORT.md
             docs/SEED_BUG_ISSUES.md
+
+  tutorial-final-safety:
+    name: Tutorial Final Safety and Cold Relaunch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+      - name: Import final safety project cache
+        run: godot --headless --editor --import --quit
+      - name: Verify transition failures, lifecycle stress and Pyrois timing at 30 and 144 FPS
+        timeout-minutes: 20
+        run: python3 tests/run_tutorial_verification.py --godot godot --cross-fps --suites test_tutorial_transition_safety test_tutorial_final_regression test_tutorial_pyrois_probe
+      - name: Verify completion across independent cold app processes
+        timeout-minutes: 10
+        run: python3 tests/run_tutorial_cold_relaunch.py --godot godot
+      - name: Upload Final Safety Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-final-safety-evidence
+          include-hidden-files: true
+          path: |
+            .godot/tutorial_verification/run-*/results.json
+            .godot/tutorial_verification/run-*/source_manifest.json
+            .godot/tutorial_verification/run-*/profile.json
+            .godot/tutorial_verification/run-*/*.log

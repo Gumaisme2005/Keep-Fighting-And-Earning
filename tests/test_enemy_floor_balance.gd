@@ -512,6 +512,7 @@ func test_heroes() -> void:
 				guarded = true
 			"luong_tho":
 				p.form = "upgraded"
+				p.form_immune_time = 1.0
 				guarded = true
 			"doraemon":
 				p._mode = "door"

@@ -89,9 +89,9 @@ func take_damage(damage_amount: int) -> void:
 	hp -= damage_amount
 	_spawn_damage_popup(damage_amount)
 	if hp > 0:
+		is_attacking = false
 		if animated_sprite != null and animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("hurt"):
 			animated_sprite.play("hurt")
-		is_attacking = false
 		_on_hurt()
 	else:
 		_die()
@@ -100,10 +100,37 @@ func _on_hurt() -> void:
 	# Virtual callback - để lớp con ghi đè tắt hitbox hoặc ngắt chiêu nếu cần
 	pass
 
+func _start_melee_attack_animation(anim_name: StringName) -> void:
+	if animated_sprite == null:
+		is_attacking = true
+		return
+	animated_sprite.stop()
+	animated_sprite.animation = anim_name
+	animated_sprite.set_frame_and_progress(0, 0.0)
+	is_attacking = true
+	animated_sprite.play(anim_name)
+
+func _is_animation_in_hit_window(anim_name: StringName, start_frame: int, end_frame: int) -> bool:
+	if animated_sprite == null or not is_active or is_dead or not is_attacking:
+		return false
+	return animated_sprite.animation == anim_name and animated_sprite.frame >= start_frame and animated_sprite.frame <= end_frame
+
+func _set_attack_hitbox_active(collision: CollisionShape2D, should_enable: bool, prefer_deferred_disable: bool = false) -> void:
+	if collision == null:
+		return
+	var target_disabled := not should_enable
+	if collision.disabled == target_disabled:
+		return
+	if target_disabled and prefer_deferred_disable:
+		collision.set_deferred("disabled", true)
+	else:
+		collision.disabled = target_disabled
+
 func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
+	is_attacking = false
 	# Count eligible defeats at death, rather than animation completion order.
 	_drop_potion_loot()
 	var gm = get_node_or_null("/root/GameManager")

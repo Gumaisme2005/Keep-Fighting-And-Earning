@@ -34,7 +34,7 @@ attack range từ 35 xuống 20 px để Orc áp sát trước khi vung rìu. Kh
 | `Scene/Enemies/Orc/orc.gd:22` | Mỗi physics tick tìm mục tiêu hợp lệ, tính hướng/khoảng cách global, quay sprite, giữ attack lock. |
 | `orc.gd:42`, `orc.gd:54` | Hitbox xoay theo hướng 2D, đồng bộ lại ở attack entry. |
 | `orc.gd:45` | Chỉ bắt đầu khi `distance <= attack_range` và LOS hợp lệ. Ngoài range dùng Tactical AI để di chuyển. |
-| `orc.gd:61` | Hitbox bật ngay; không có windup coroutine hoặc cooldown timer riêng. Animation attack là repeat lock. |
+| `orc.gd:60`, `orc.gd:68` | Sau PR #109 (Issue #105): hitbox tắt trong windup (`frame 0..2`) và chỉ bật ở cửa sổ impact (`ATTACK_HIT_START_FRAME = 3 .. ATTACK_HIT_END_FRAME = 4`) qua `frame_changed`. Animation attack vẫn là repeat lock. |
 | `orc.gd:64`, `orc.gd:69`, `orc.gd:75` | Hurt/death tắt hitbox; animation kết thúc đóng hitbox và khôi phục idle. |
 | `orc.gd:90` | Physics `area_entered` kiểm tra active/death/hurt/attack, khoảng cách global và LOS mới trước `FloorBalance.hit`. |
 | `BaseEnemy.gd:61`, `Balance/EnemyBalanceData.gd:14` | `BalanceConfig` đọc Orc resource; default attack range 20 px, không phụ thuộc AI tier. |

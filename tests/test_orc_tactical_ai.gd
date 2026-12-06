@@ -255,10 +255,17 @@ func _test_attack_guards_and_locks() -> void:
 		orc.position = Vector2.ZERO
 		floor_arena.target.position = Vector2(orc.attack_range, 0)
 		await _step(floor_arena)
-		_check(orc.is_attacking and not orc.axe_collision.disabled,
-			"Floor %d retains immediate attack/hitbox activation at range boundary" % floor_number)
+		_check(orc.is_attacking and orc.animated_sprite.animation == &"attack" and orc.animated_sprite.frame == 0 and orc.axe_collision.disabled,
+			"Floor %d starts attack at range boundary with hitbox disabled during windup" % floor_number)
+		orc.animated_sprite.frame = orc.ATTACK_HIT_START_FRAME
+		_check(not orc.axe_collision.disabled,
+			"Floor %d activates hitbox on the attack impact frame" % floor_number)
 		orc._on_axe_hitbox_area_entered(floor_arena.hurtbox)
 		_check(floor_arena.target.damage_taken == orc.damage, "Floor %d keeps melee damage unchanged" % floor_number)
+		orc.animated_sprite.frame = orc.ATTACK_HIT_END_FRAME + 1
+		_check(orc.axe_collision.disabled,
+			"Floor %d disables hitbox again on recovery frames" % floor_number)
+		orc.animated_sprite.frame = orc.ATTACK_HIT_START_FRAME
 		floor_arena.target.position.x += 0.01
 		orc._on_axe_hitbox_area_entered(floor_arena.hurtbox)
 		_check(floor_arena.target.damage_taken == orc.damage, "Floor %d rejects out-of-range hitbox contact" % floor_number)
