@@ -142,7 +142,7 @@ func _run() -> void:
 	var muzzle_r: Vector2 = ada.frame_point(Sprites.BULLET_SPAWN) - ada.global_position
 	ada._set_facing(-1.0)
 	var muzzle_l: Vector2 = ada.frame_point(Sprites.BULLET_SPAWN) - ada.global_position
-	_check(muzzle_r.y <= -16.0 and muzzle_r.y >= -25.0 and muzzle_r.x > 10.0
+	_check(muzzle_r.y <= -9.0 and muzzle_r.y >= -18.0 and muzzle_r.x > 15.0
 		and is_equal_approx(muzzle_l.y, muzzle_r.y) and is_equal_approx(muzzle_l.x, -muzzle_r.x),
 		"AW-08a: Bullet muzzle spawns at gun height (y=%.1f) and mirrors cleanly L/R (Issue #112)" % muzzle_r.y)
 	var all_dirs_hit := true
