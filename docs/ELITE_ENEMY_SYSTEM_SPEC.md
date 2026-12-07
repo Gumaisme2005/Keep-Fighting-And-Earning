@@ -195,17 +195,27 @@ and values. This preserves existing dungeon/seed compatibility tests.
 `plan_elite_assignments` resets the array on every call, so repeated calls are
 idempotent, and it must not consume `gen.rng`.
 
-### 8.3 `BaseEnemy` elite state
+### 8.3 Elite state on enemies
 
-Commit 2/3 must add these public fields to `BaseEnemy`:
+Commit 3 records elite state on the instantiated enemy through node metadata:
+
+```gdscript
+enemy.set_meta("is_elite", true)
+enemy.set_meta("elite_modifier", modifier)  # "FORTIFIED" or "SWIFT"
+```
+
+`apply_modifier` writes both metadata keys only after a successful application.
+Normal enemies receive no elite metadata. Commit 3 does not apply combat stat
+multipliers.
+
+Commit 4 will promote this state to first-class `BaseEnemy` fields:
 
 ```gdscript
 var is_elite: bool = false
 var elite_modifier: String = ""
 ```
 
-`apply_modifier` sets both fields only after a successful application. Normal
-enemies keep `is_elite == false` and an empty `elite_modifier`.
+and apply the `EliteEnemyModifier` stat multipliers.
 
 ### 8.4 Spawn integration
 
@@ -245,6 +255,6 @@ Speed, damage, range, armor, AI, or visuals. Commit 4 will promote these values
 to first-class `BaseEnemy` fields and apply the `EliteEnemyModifier` stat
 multipliers.
 
-The `is_elite` / `elite_modifier` properties described in section 8.3 are
-therefore intentionally absent until Commit 4. Selection, planning, and spawn
-wiring are complete and deterministic in Commit 3.
+The first-class `is_elite` / `elite_modifier` fields are intentionally introduced
+in Commit 4. Selection, planning, and spawn wiring are complete and deterministic
+in Commit 3.
