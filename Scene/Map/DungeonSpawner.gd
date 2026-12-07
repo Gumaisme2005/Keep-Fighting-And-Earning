@@ -5,6 +5,7 @@ extends RefCounted
 
 ## Thương nhân lang thang (hiệp sĩ Joanna / pháp sư Eleonore) có thể đứng ở phòng xuất phát tầng 3, 6, 9, 12…
 const WANDERING_MERCHANT = preload("res://Scene/Map/Merchants/wandering_merchant.gd")
+const EliteSelection = preload("res://Scene/Enemies/Elite/EliteSpawner.gd")
 
 static func plan_traps(gen: TileMap) -> void:
 	gen.reserved_trap_positions.clear()
@@ -117,6 +118,50 @@ static func plan_enemy_spawns(gen: TileMap) -> void:
 			gen.enemy_spawn_shortfalls.append({"room": i, "requested": num_e, "placed": room_spawns.size()})
 		gen.planned_enemy_spawns.append(room_spawns)
 
+## Plans at most one deterministic elite per Combat Room. Runs after
+## plan_enemy_spawns() and never consumes gen.rng or mutates the spawn plan.
+static func plan_elite_assignments(gen: TileMap) -> void:
+	gen.planned_elite_assignments = []
+	for i in range(gen.generated_rooms.size()):
+		gen.planned_elite_assignments.append({})
+		if gen.room_types[i] != gen.RoomType.COMBAT:
+			continue
+
+		var room_spawns: Array = gen.planned_enemy_spawns[i] if i < gen.planned_enemy_spawns.size() else []
+		var eligible_spawn_indices: Array = []
+		for spawn_index in range(room_spawns.size()):
+			var spawn_info: Dictionary = room_spawns[spawn_index]
+			var enemy_idx := int(spawn_info.get("enemy_idx", -1))
+			if enemy_idx < 0 or enemy_idx >= gen.enemy_scenes.size():
+				continue
+			if EliteSelection.is_eligible_enemy_scene(gen.enemy_scenes[enemy_idx]):
+				eligible_spawn_indices.append(spawn_index)
+
+		if eligible_spawn_indices.is_empty():
+			continue
+
+		gen.planned_elite_assignments[i] = EliteSelection.select_elite_for_room(
+			gen.room_types[i],
+			gen.current_level,
+			i,
+			gen.get_effective_seed_string(),
+			eligible_spawn_indices
+		)
+
+static func _planned_elite_assignment(gen: TileMap, room_index: int, spawn_index: int) -> Dictionary:
+	var assignments: Array = gen.planned_elite_assignments
+	if room_index < 0 or room_index >= assignments.size():
+		return {}
+	var entry: Variant = assignments[room_index]
+	if not (entry is Dictionary):
+		return {}
+	var assignment: Dictionary = entry
+	if assignment.is_empty():
+		return {}
+	if int(assignment.get("spawn_index", -1)) != spawn_index:
+		return {}
+	return assignment
+
 static func spawn_entities(gen: TileMap) -> void:
 	if gen.generated_rooms.is_empty():
 		return
@@ -167,7 +212,8 @@ static func spawn_entities(gen: TileMap) -> void:
 			gen.room_managers[i] = manager
 
 			var spawns: Array = gen.planned_enemy_spawns[i] if i < gen.planned_enemy_spawns.size() else []
-			for spawn_info in spawns:
+			for spawn_index in range(spawns.size()):
+				var spawn_info: Dictionary = spawns[spawn_index]
 				var enemy = gen.enemy_scenes[spawn_info["enemy_idx"]].instantiate()
 				if "loot_seed" in enemy:
 					enemy.loot_seed = spawn_info["loot_seed"]
@@ -177,6 +223,13 @@ static func spawn_entities(gen: TileMap) -> void:
 				gen.add_child(enemy)
 				enemy.global_position = gen.to_global(gen.map_to_local(spawn_info["cell"]))
 				manager.enemies.append(enemy)
+
+				# Apply the pre-planned assignment only after normal floor stats
+				# are initialized. Commit 3 records the selection; Commit 4 applies
+				# the stat multipliers.
+				var elite_assignment := _planned_elite_assignment(gen, i, spawn_index)
+				if not elite_assignment.is_empty():
+					EliteSelection.apply_modifier(enemy, str(elite_assignment.get("modifier", "")))
 
 		elif type == gen.RoomType.BOSS:
 			var manager = gen.ROOM_MANAGER.instantiate()
