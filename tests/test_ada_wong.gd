@@ -312,6 +312,20 @@ func _run() -> void:
 	hall.queue_free()
 	await _step_physics(2)
 
+	# 11. Ada Wong SFX playback log & AudioManager volume controls
+	var sfx_played_ok := am != null
+	if am != null:
+		for k in ["ada_shot", "ada_fan_kick", "ada_takedown_leap", "ada_takedown_snap", "ada_takedown_boss"]:
+			sfx_played_ok = sfx_played_ok and am.played_log.has(k)
+		var orig_bgm: float = am.bgm_volume_linear
+		var orig_sfx: float = am.sfx_volume_linear
+		am.set_bgm_volume_linear(0.25)
+		am.set_sfx_volume_linear(0.40)
+		sfx_played_ok = sfx_played_ok and is_equal_approx(am.bgm_volume_linear, 0.25) and is_equal_approx(am.sfx_volume_linear, 0.40)
+		am.set_bgm_volume_linear(orig_bgm)
+		am.set_sfx_volume_linear(orig_sfx)
+	_check(sfx_played_ok, "AW-19: All 5 Ada Wong SFX trigger in AudioManager.played_log and BGM/SFX volume sliders apply cleanly")
+
 	print("==========================================================")
 	print("ADA WONG RESULTS: %d PASSED, %d FAILED" % [passed, failed])
 	print("==========================================================")

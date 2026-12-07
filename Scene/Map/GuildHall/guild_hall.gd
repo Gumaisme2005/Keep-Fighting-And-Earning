@@ -22,8 +22,8 @@ const PAUSE_MENU: PackedScene = preload("res://Menu/pause menu/pause_menu.tscn")
 const GAME_OVER_MENU: PackedScene = preload("res://Menu/game over menu/game_over_menu.tscn")
 const SELECT_SCRIPT := preload("res://Scene/Map/GuildHall/hall_select.gd")
 const CAMERA_MARGIN := 8.0
-## Nhạc nền của sảnh: dùng lại nhạc menu (bản nhạc trung cổ "Medieval Traveler's Journey" đã bỏ vì bản quyền).
-const HALL_BGM := "menu"
+## Nhạc nền ấm cúng của sảnh ("Medieval: The Old Tower Inn", CC0 - xem Assets/Audio/CREDITS_soundtrack.txt).
+const HALL_BGM := "hall"
 
 const TUTORIAL_HOST = preload("res://Scene/Tutorial/guild_tutorial_host.gd")
 var tutorial_feature_enabled: bool = false

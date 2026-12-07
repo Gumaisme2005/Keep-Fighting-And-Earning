@@ -66,6 +66,63 @@ func _enhance_main_menu_ui() -> void:
 	)
 	add_child(audio_btn)
 
+	# Compact BGM / SFX volume popover tucked under top-right audio controls
+	var vol_panel := PanelContainer.new()
+	vol_panel.visible = false
+	vol_panel.anchor_left = 1.0
+	vol_panel.anchor_right = 1.0
+	vol_panel.offset_left = -210.0
+	vol_panel.offset_right = -20.0
+	vol_panel.offset_top = 58.0
+	vol_panel.offset_bottom = 128.0
+	vol_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COLOR_BG_PANEL, UITheme.COLOR_GOLD_BORDER, 2, 4, 10, 8))
+	add_child(vol_panel)
+
+	var vol_vbox := VBoxContainer.new()
+	vol_vbox.add_theme_constant_override("separation", 6)
+	vol_panel.add_child(vol_vbox)
+
+	var am_init = get_node_or_null("/root/AudioManager")
+	for pair in [["BGM", "bgm"], ["SFX", "sfx"]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var lbl := Label.new()
+		lbl.text = pair[0]
+		lbl.custom_minimum_size = Vector2(34, 0)
+		UITheme.style_header_label(lbl, 11, UITheme.COLOR_TEXT_GOLD)
+		row.add_child(lbl)
+		var sl := HSlider.new()
+		sl.min_value = 0.0
+		sl.max_value = 1.0
+		sl.step = 0.05
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if am_init != null:
+			sl.value = am_init.bgm_volume_linear if pair[1] == "bgm" else am_init.sfx_volume_linear
+		else:
+			sl.value = 0.5 if pair[1] == "bgm" else 0.7
+		var kind: String = pair[1]
+		sl.value_changed.connect(func(v: float):
+			var audio = get_node_or_null("/root/AudioManager")
+			if audio == null:
+				return
+			if kind == "bgm" and audio.has_method("set_bgm_volume_linear"):
+				audio.set_bgm_volume_linear(v)
+			elif kind == "sfx" and audio.has_method("set_sfx_volume_linear"):
+				audio.set_sfx_volume_linear(v)
+		)
+		row.add_child(sl)
+		vol_vbox.add_child(row)
+
+	var vol_btn := UITheme.create_button("Vol", "", Vector2(56, 34), UITheme.COLOR_GOLD_BORDER, UITheme.COLOR_BG_DARK, 12)
+	vol_btn.anchor_left = 1.0
+	vol_btn.anchor_right = 1.0
+	vol_btn.offset_left = -202.0
+	vol_btn.offset_right = -146.0
+	vol_btn.offset_top = 18.0
+	vol_btn.offset_bottom = 52.0
+	vol_btn.pressed.connect(func(): vol_panel.visible = not vol_panel.visible)
+	add_child(vol_btn)
+
 	var top_vbox := get_node_or_null("MarginContainer/VBoxContainer") as VBoxContainer
 	if top_vbox != null:
 		top_vbox.add_theme_constant_override("separation", 6)
@@ -460,7 +517,7 @@ func _build_lore_modal() -> void:
 	story_lbl.add_theme_font_size_override("font_size", 13)
 	story_lbl.add_theme_color_override("font_color", UITheme.COLOR_TEXT_PRIMARY)
 	story_lbl.text = GameManager.WORLD_LORE["story"] + "\n\n" + \
-		"• EIGHT CHAMPIONS OF THE FELLOWSHIP VANGUARD:\n" + \
+		"• NINE CHAMPIONS OF THE FELLOWSHIP VANGUARD:\n" + \
 		"  1. Pyrois — Knight of the White Tower: Vitality 4, Armor 4, Damage 1. Wields the Blade of Andúril and Gondor Aegis, initiating Sovereign Rush.\n" + \
 		"  2. Olaf — Dwarven Berserker of Erebor: Vitality 6, Armor 1, Damage 2. Swings the Greataxe of Khazad-dûm, unleashing Durin's Wrath to double strike damage.\n" + \
 		"  3. Miya — Mirkwood Elven Archer: Vitality 3, Armor 1, Damage 1. Draws the Galadhrim Bow from afar, bombarding hordes with Orthanc Fire.\n" + \
@@ -468,10 +525,11 @@ func _build_lore_modal() -> void:
 		"  5. Yugi / Atem — Pharaoh Summoner: Vitality 5, Armor 1, Damage 1. Summons monsters from his Duel Deck, guards with Shift, and unleashes a random Special Summon with Q.\n" + \
 		"  6. Doraemon — Gadget Cat of the 22nd Century: Vitality 5, Armor 2, Damage 1. Fights with his whole 4D Pocket: 20 gadgets on 10 pages, 6 friends on Take-copters and 10 super moves powered by a 3-bar gauge.\n" + \
 		"  7. Hoshimi Miyabi — Frost Swordswoman: Vitality 4, Armor 2, Damage 1. A 3-hit frost combo, an icy dash slash, a charged Frost Wave and the Frost Bloom ice spikes, with an ice spirit firing bolts at her side.\n" + \
-		"  8. Lương Thơ — Twin Gunblade Duelist: Vitality 5, Armor 2, Damage 1. Stabs, swings and smashes with twin tonfa-gunblades, fires both barrels, and transforms into her empowered white-haired White Moon form.\n\n" + \
+		"  8. Lương Thơ — Twin Gunblade Duelist: Vitality 5, Armor 2, Damage 1. Stabs, swings and smashes with twin tonfa-gunblades, fires both barrels, and transforms into her empowered white-haired White Moon form.\n" + \
+		"  9. Ada Wong — Crimson Espionage Agent: Vitality 4, Armor 2, Damage 1. Fires a Blacktail Silenced Pistol, sweeps foes with a 180-Degree Fan Kick, and vaults onto weakened targets with Crimson Neck-Clamp Takedown.\n\n" + \
 		"• THE SHADOW LEGION OF MORIA:\n" + \
 		"  - Hostile Ranks: Moria Orcs, Armored Uruk-hai, Barrow-wight Remains, Minas Morgul Bone Archers, Angmar Blood Bats, and Warg-breed Werewolves.\n" + \
-		"  - Dungeon Overlords: The Necromancer of Dol Guldur summoning toxic shades, and the ruthless Warg Rider Chieftain."
+		"  - Dungeon Overlords: The Necromancer of Dol Guldur summoning toxic shades, the ruthless Warg Rider Chieftain, and the Skeleton King of the Barrow-Downs."
 	content_vbox.add_child(story_lbl)
 
 func _build_help_modal() -> void:
@@ -519,6 +577,7 @@ func _build_help_modal() -> void:
 • Doraemon: Mouse Wheel / Z / X switch gadget page, Left / Right Click use the page gadgets, Q friend (or SUPER with a full power bar), F Dorayaki
 • Miyabi: Left Click 3-hit combo, Shift dash slash, hold / release Right Click for a Frost Wave, Q Frost Bloom
 • Lương Thơ: Left Click combo Stab → Twin Swing → Ground Smash, Right Click Twin Barrels, Q White Moon transformation
+• Ada Wong: Left Click Blacktail Silenced Pistol, Right Click 180-Degree Fan Kick, Q Crimson Neck-Clamp Takedown
 • Key E: Interact and pick up dropped loot or chests
 • Keys 1 to 9: Quick-use potions or equip hotbar items
 • Key I or Tab: Toggle Backpack & Equipment screen
