@@ -90,7 +90,6 @@ var _combat_room_spawn_cells: Dictionary = {}
 var reserved_trap_positions: Array[Vector2i] = []
 var forbidden_decor_cells = {}
 var planned_enemy_spawns: Array = []
-var planned_elite_assignments: Array = []
 var enemy_spawn_shortfalls: Array[Dictionary] = []
 var room_managers: Dictionary = {}
 var visited_rooms: Dictionary = {0: true}
@@ -116,7 +115,7 @@ func _ready() -> void:
 			GameManager.current_seed = map_seed
 		current_level = max(1, GameManager.current_level)
 	if get_node_or_null("/root/AudioManager") != null:
-		AudioManager.play_bgm("dungeon")
+		AudioManager.play_dungeon_bgm(current_level)
 	generate_dungeon()
 	call_deferred("spawn_entities")
 
@@ -130,14 +129,12 @@ func get_effective_seed_string() -> String:
 	return map_seed + "_" + str(current_level)
 
 func generate_dungeon() -> void:
-	entities_ready = false
 	clear()
 	_configure_enemy_density()
 	rng.seed = get_effective_seed_string().hash()
 	reserved_trap_positions.clear()
 	forbidden_decor_cells.clear()
 	planned_enemy_spawns.clear()
-	planned_elite_assignments.clear()
 	room_managers.clear()
 	visited_rooms = {0: true}
 	active_boss = null
@@ -149,7 +146,6 @@ func generate_dungeon() -> void:
 	_decorate_combat_room_pillars()
 	scatter_decorations()
 	plan_enemy_spawns()
-	plan_elite_assignments()
 	dungeon_generated.emit()
 
 func _configure_enemy_density() -> void:
@@ -176,12 +172,8 @@ func _is_valid_combat_spawn_cell(room_index: int, cell: Vector2i) -> bool:
 func plan_enemy_spawns() -> void:
 	Spawner.plan_enemy_spawns(self)
 
-func plan_elite_assignments() -> void:
-	Spawner.plan_elite_assignments(self)
-
 func spawn_entities() -> void:
-	if entities_ready:
-		return
+	entities_ready = false
 	Spawner.spawn_entities(self)
 	entities_ready = not generated_rooms.is_empty() and is_instance_valid(the_player) and is_ancestor_of(the_player)
 	if entities_ready:
@@ -262,9 +254,13 @@ func get_smart_steer_direction(from_global: Vector2, desired_dir: Vector2) -> Ve
 func notify_room_entered(room_idx: int, is_boss: bool = false) -> void:
 	visited_rooms[room_idx] = true
 	var r_type: int = room_types[room_idx] if room_idx >= 0 and room_idx < room_types.size() else -1
-	if r_type == RoomType.COMBAT or is_boss:
-		if is_inside_tree() and get_node_or_null("/root/AudioManager") != null:
-			AudioManager.play_bgm("boss")
+	if is_inside_tree() and get_node_or_null("/root/AudioManager") != null:
+		if is_boss or r_type == RoomType.BOSS:
+			AudioManager.play_boss_bgm(current_level)
+		elif r_type == RoomType.COMBAT:
+			AudioManager.play_bgm("combat")
+		elif r_type == RoomType.TREASURE:
+			AudioManager.play_bgm("town")
 	if is_boss:
 		if is_instance_valid(active_boss):
 			boss_spawned.emit(active_boss)
@@ -273,7 +269,7 @@ func notify_room_entered(room_idx: int, is_boss: bool = false) -> void:
 func notify_room_cleared(room_idx: int) -> void:
 	visited_rooms[room_idx] = true
 	if is_inside_tree() and get_node_or_null("/root/AudioManager") != null:
-		AudioManager.play_bgm("dungeon")
+		AudioManager.play_dungeon_bgm(current_level)
 	room_state_changed.emit()
 
 func next_level() -> void:
