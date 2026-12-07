@@ -1,11 +1,12 @@
 extends RefCounted
 ## Ada Wong (RE4 Crimson Dress) sprite data.
 ## Character frames are 144x144 on ada_sheet.png (8 columns x 8 rows); she faces RIGHT and
-## stands on pivot (64, 132), scaled by 0.32 (~35px tall in-game, unblurred original pixels).
-## Bullets are 32x32 on ada_bullets.png, pivot = (21, 16).
+## stands on pivot (64, 132), scaled by 0.26 (~28.5px tall in-game & Guild Hall, matching Luong Tho/Miyabi).
+## Bullets are 32x32 on ada_bullets.png, pivot = (21, 16), scaled by 0.72.
 
 const DIR := "res://Assets/Character/AdaWong/"
-const SCALE := 0.32
+const SCALE := 0.26
+const BULLET_SCALE := 0.72
 const PIVOT := Vector2(64, 132)
 const FRAME := 144
 const BULLET_PIVOT := Vector2(21, 16)
@@ -31,7 +32,7 @@ const BULLETS: Dictionary = {
 const SHOOT_FIRE_FRAME := 1
 const FAN_KICK_HIT_FRAME := 2
 const TAKEDOWN_SNAP_HIT_FRAME := 3
-const BULLET_SPAWN := Vector2(120, 85)   # frame px, facing right (combat torso plane, ~-12px world Y)
+const BULLET_SPAWN := Vector2(122, 40)   # frame px, facing right (exact silenced pistol muzzle tip)
 
 static var _tex_cache: Dictionary = {}
 static var _frames_cache: Dictionary = {}

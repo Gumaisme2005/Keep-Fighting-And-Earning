@@ -1,9 +1,10 @@
 extends Node2D
 ## Automated verification suite for Ada Wong (Hero #9, index 8):
 ##   - BalanceConfig & GameManager registration, RE4 assets & synthesized SFX
-##   - Left Click: Blacktail Silenced Pistol firing, hit & wall stop
-##   - Right Click: 180-degree Fan Kick (front-arc 2x damage, back-arc miss, knockback, daze, I-frame)
-##   - Key Q: Crimson Neck-Clamp Takedown (no-target CD refund, mob INSTANT EXECUTE, Boss -50% max HP, LOS guard)
+##   - Issue #112: Blacktail Silenced Pistol muzzle origin (L/R/U/D) & wall stop
+##   - Issue #113: Guild Hall statue scale & anchor consistency (no overframe)
+##   - Issue #114: Rebalanced pistol CD (0.40s), Fan Kick (CD 5.0s, daze 0.5s, KB 24),
+##                 Takedown (<=35% execute / >35% 3x basic on mobs; 20% max HP capped at 30 on bosses)
 
 const ADA_SCENE = preload("res://Scene/Character/AdaWong/ada_wong.tscn")
 const Sprites = preload("res://Scene/Character/AdaWong/AdaSprites.gd")
@@ -89,8 +90,16 @@ func _run() -> void:
 	var cfg := BalanceConfig.get_hero_stats("ada_wong")
 	_check(int(cfg.get("index", -1)) == 8 and String(cfg.get("name", "")) == "Ada Wong",
 		"AW-01: BalanceConfig registers Ada Wong at index 8")
-	_check(int(cfg.get("hp", 0)) == 4 and int(cfg.get("armor", 0)) == 2 and is_equal_approx(float(cfg.get("speed", 0.0)), 168.0),
-		"AW-02: Base stats match ada_wong.tres (HP=4, Armor=2, Speed=168)")
+	_check(int(cfg.get("hp", 0)) == 4 and int(cfg.get("armor", 0)) == 2 and is_equal_approx(float(cfg.get("speed", 0.0)), 168.0)
+		and is_equal_approx(float(cfg.get("attack_cooldown", 0.0)), 0.4)
+		and is_equal_approx(float(cfg.get("fan_kick_cooldown", 0.0)), 5.0)
+		and is_equal_approx(float(cfg.get("fan_kick_daze", 0.0)), 0.5)
+		and is_equal_approx(float(cfg.get("fan_kick_knockback", 0.0)), 24.0)
+		and is_equal_approx(float(cfg.get("takedown_boss_hp_ratio", 0.0)), 0.2)
+		and int(cfg.get("takedown_boss_max_damage", 0)) == 30
+		and is_equal_approx(float(cfg.get("takedown_execute_threshold", 0.0)), 0.35)
+		and int(cfg.get("takedown_non_execute_mult", 0)) == 3,
+		"AW-02: Rebalanced stats match ada_wong.tres (Issue #114)")
 	_check(GameManager.CHARACTER_SCENES.size() >= 9 and GameManager.CHARACTER_SCENES[8] == ADA_SCENE,
 		"AW-03: GameManager.CHARACTER_SCENES[8] points to ada_wong.tscn")
 	var portrait := Sprites.texture("ada_portrait.png")
@@ -109,25 +118,48 @@ func _run() -> void:
 		and Util.in_180_arc(Vector2.ZERO, Vector2.RIGHT, Vector2(10, 40), 52.0)
 		and not Util.in_180_arc(Vector2.ZERO, Vector2.RIGHT, Vector2(-30, 0), 52.0),
 		"AW-06: 180-degree arc hits front semicircle and rejects enemies behind")
-	var mob_probe := MockEnemy.new(12, false)
-	var boss_probe := MockEnemy.new(40, true)
-	_check(Util.compute_takedown_damage(mob_probe) >= 9999 and Util.compute_takedown_damage(boss_probe, 0.5) == 20,
-		"AW-07: Takedown damage computes instant execute on mob and exact 50% max HP (20/40) on boss")
-	mob_probe.free()
-	boss_probe.free()
+	var mob_low := MockEnemy.new(100, false)
+	mob_low.hp = 35
+	var mob_high := MockEnemy.new(100, false)
+	mob_high.hp = 36
+	var boss_small := MockEnemy.new(60, true)
+	var boss_huge := MockEnemy.new(300, true)
+	_check(Util.compute_takedown_damage(mob_low, 0.2, 2, 30, 0.35, 3) >= 9999
+		and Util.compute_takedown_damage(mob_high, 0.2, 2, 30, 0.35, 3) == 6
+		and Util.compute_takedown_damage(boss_small, 0.2, 2, 30, 0.35, 3) == 12
+		and Util.compute_takedown_damage(boss_huge, 0.2, 2, 30, 0.35, 3) == 30,
+		"AW-07: Takedown damage computes <=35% execute, >35% 3x basic (6), 20% boss (12/60) capped at 30 (30/300)")
+	mob_low.free()
+	mob_high.free()
+	boss_small.free()
+	boss_huge.free()
 
-	# 3. Left Click: Blacktail Silenced Pistol
+	# 3. Left Click: Blacktail Silenced Pistol (muzzle origin + 4 directions — Issue #112)
 	var ctx := _make_world()
 	var w: MockWorld = ctx.world
 	var ada = ctx.ada
-	var target := MockEnemy.new(6, false)
-	w.add_child(target)
-	target.global_position = ada.global_position + Vector2(60, 0)
-	ada.current_aim_offset = Vector2(60, 0)
-	ada._start_shoot()
-	await _step_physics(25)
-	_check(ada.shots_fired == 1 and target.hits_received == 1 and target.hp < 6,
-		"AW-08: LMB Blacktail Pistol fires bullet and damages enemy ahead")
+	ada._set_facing(1.0)
+	var muzzle_r: Vector2 = ada.frame_point(Sprites.BULLET_SPAWN) - ada.global_position
+	ada._set_facing(-1.0)
+	var muzzle_l: Vector2 = ada.frame_point(Sprites.BULLET_SPAWN) - ada.global_position
+	_check(muzzle_r.y <= -16.0 and muzzle_r.y >= -25.0 and muzzle_r.x > 10.0
+		and is_equal_approx(muzzle_l.y, muzzle_r.y) and is_equal_approx(muzzle_l.x, -muzzle_r.x),
+		"AW-08a: Bullet muzzle spawns at gun height (y=%.1f) and mirrors cleanly L/R (Issue #112)" % muzzle_r.y)
+	var all_dirs_hit := true
+	for aim_vec in [Vector2(60, 0), Vector2(-60, 0), Vector2(0, -60), Vector2(0, 60)]:
+		var dir_target := MockEnemy.new(6, false)
+		w.add_child(dir_target)
+		dir_target.global_position = ada.global_position + aim_vec
+		ada.current_aim_offset = aim_vec
+		ada.shot_cd = 0.0
+		ada.move = ""
+		ada._start_shoot()
+		await _step_physics(28)
+		all_dirs_hit = all_dirs_hit and dir_target.hits_received == 1 and dir_target.hp < 6
+		dir_target.queue_free()
+		await _step_physics(2)
+	_check(all_dirs_hit and ada.shots_fired == 4,
+		"AW-08: LMB Blacktail Pistol fires from gun muzzle and hits targets in all 4 directions (R/L/U/D)")
 	w.queue_free()
 	await _step_physics(2)
 
@@ -187,24 +219,41 @@ func _run() -> void:
 	w.queue_free()
 	await _step_physics(2)
 
-	# 7. Key Q: Regular enemy -> INSTANT EXECUTE
+	# 7. Key Q: Healthy regular enemy (>35% HP) -> 3x basic damage (NOT instant execute)
 	ctx = _make_world()
 	w = ctx.world
 	ada = ctx.ada
-	var mob := MockEnemy.new(50, false)
-	w.add_child(mob)
-	mob.global_position = ada.global_position + Vector2(75, 0)
+	var healthy_mob := MockEnemy.new(50, false)
+	w.add_child(healthy_mob)
+	healthy_mob.global_position = ada.global_position + Vector2(75, 0)
 	ada.current_aim_offset = Vector2(75, 0)
-	var started_mob: bool = ada._try_start_takedown()
-	_check(started_mob and ada.q_cd > 0.0 and ada._untouchable,
+	var started_healthy: bool = ada._try_start_takedown()
+	_check(started_healthy and ada.q_cd > 0.0 and ada._untouchable,
 		"AW-14: Q Takedown locks onto regular mob in range with full I-frames")
 	await _step_physics(45)
-	_check(mob.is_dead and mob.hp == 0 and ada.takedowns_completed == 1,
-		"AW-15: Q Hurricanrana Neck-Clamp Takedown INSTANTLY EXECUTES regular enemy (50 -> 0 HP)")
+	var expected_3x: int = ada.get_total_damage() * 3
+	_check(not healthy_mob.is_dead and healthy_mob.damage_taken == expected_3x and healthy_mob.hp == 50 - expected_3x,
+		"AW-15a: Q Takedown deals 3x basic damage (%d) to healthy mob (>35%% HP) without executing" % expected_3x)
 	w.queue_free()
 	await _step_physics(2)
 
-	# 8. Key Q: Boss -> EXACTLY 50% MAX HP
+	# 7b. Key Q: Low-HP regular enemy (<=35% HP) -> INSTANT EXECUTE
+	ctx = _make_world()
+	w = ctx.world
+	ada = ctx.ada
+	var low_mob := MockEnemy.new(50, false)
+	low_mob.hp = 17 # 34% HP <= 35%
+	w.add_child(low_mob)
+	low_mob.global_position = ada.global_position + Vector2(75, 0)
+	ada.current_aim_offset = Vector2(75, 0)
+	var started_low: bool = ada._try_start_takedown()
+	await _step_physics(45)
+	_check(started_low and low_mob.is_dead and low_mob.hp == 0 and ada.takedowns_completed == 1,
+		"AW-15: Q Takedown INSTANTLY EXECUTES regular enemy at <=35% HP (17/50 -> 0 HP)")
+	w.queue_free()
+	await _step_physics(2)
+
+	# 8. Key Q: Boss -> 20% MAX HP, CAPPED AT 30 DAMAGE
 	ctx = _make_world()
 	w = ctx.world
 	ada = ctx.ada
@@ -214,8 +263,22 @@ func _run() -> void:
 	ada.current_aim_offset = Vector2(80, 0)
 	var started_boss: bool = ada._try_start_takedown()
 	await _step_physics(45)
-	_check(started_boss and not boss.is_dead and boss.damage_taken == 30 and boss.hp == 30,
-		"AW-16: Q Takedown deals exact 50% max HP damage to Boss (60 -> 30 HP)")
+	_check(started_boss and not boss.is_dead and boss.damage_taken == 12 and boss.hp == 48,
+		"AW-16: Q Takedown deals 20% max HP damage to Boss (60 -> 48 HP, -12)")
+	w.queue_free()
+	await _step_physics(2)
+
+	ctx = _make_world()
+	w = ctx.world
+	ada = ctx.ada
+	var mega_boss := MockEnemy.new(250, true)
+	w.add_child(mega_boss)
+	mega_boss.global_position = ada.global_position + Vector2(80, 0)
+	ada.current_aim_offset = Vector2(80, 0)
+	var started_mega: bool = ada._try_start_takedown()
+	await _step_physics(45)
+	_check(started_mega and not mega_boss.is_dead and mega_boss.damage_taken == 30 and mega_boss.hp == 220,
+		"AW-16b: Q Takedown caps Boss damage at 30 max (250 -> 220 HP, -30 instead of -50)")
 	w.queue_free()
 	await _step_physics(2)
 
@@ -231,6 +294,22 @@ func _run() -> void:
 	_check(not ada._try_start_takedown() and ada.q_cd == 0.0,
 		"AW-17: Q Takedown respects Line of Sight and does not vault through walls")
 	w.queue_free()
+	await _step_physics(2)
+
+	# 10. Guild Hall statue scale & anchor consistency (Issue #113)
+	var hall_scene := preload("res://Scene/Map/GuildHall/guild_hall.tscn")
+	var hall = hall_scene.instantiate()
+	add_child(hall)
+	await _step_physics(2)
+	var statue: AnimatedSprite2D = hall.get_node_or_null("Props/HeroAdaWong") as AnimatedSprite2D
+	var lt_statue: AnimatedSprite2D = hall.get_node_or_null("Props/HeroLuongTho") as AnimatedSprite2D
+	var hall_ok := statue != null and lt_statue != null
+	if hall_ok:
+		var ada_h := float(statue.sprite_frames.get_frame_texture("idle", 0).get_image().get_used_rect().size.y) * statue.scale.y
+		var lt_h := float(lt_statue.sprite_frames.get_frame_texture("idle", 0).get_image().get_used_rect().size.y) * lt_statue.scale.y
+		hall_ok = is_equal_approx(statue.scale.x, Sprites.SCALE) and statue.offset == -Sprites.PIVOT and absf(ada_h - lt_h) <= 6.0
+	_check(hall_ok, "AW-18: Guild Hall HeroAdaWong statue uses AdaSprites.SCALE/PIVOT and matches roster height (Issue #113)")
+	hall.queue_free()
 	await _step_physics(2)
 
 	print("==========================================================")

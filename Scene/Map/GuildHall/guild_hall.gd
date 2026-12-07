@@ -265,22 +265,22 @@ func _ensure_ada_wong_statue() -> void:
 	statue.name = "HeroAdaWong"
 	statue.add_to_group("hall_hero")
 	statue.position = Vector2(236, 96)
-	statue.scale = Vector2(0.75, 0.75)
+	statue.scale = Vector2.ONE * AdaSprites.SCALE
 	statue.sprite_frames = AdaSprites.character_frames()
 	statue.animation = &"idle"
 	statue.autoplay = "idle"
 	statue.centered = false
-	statue.offset = Vector2(-24, -56)
+	statue.offset = -AdaSprites.PIVOT
 	statue.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	statue.set_meta("hero_index", 8)
-	statue.set_meta("anchor", Vector2(24, 56))
+	statue.set_meta("anchor", AdaSprites.PIVOT)
 	var body := StaticBody2D.new()
 	body.name = "Body"
 	var shape_node := CollisionShape2D.new()
 	shape_node.name = "Shape"
-	shape_node.position = Vector2(0, -3.3333333)
+	shape_node.position = Vector2(0, -3.75 / AdaSprites.SCALE)
 	var rect_shape := RectangleShape2D.new()
-	rect_shape.size = Vector2(16, 10)
+	rect_shape.size = Vector2(12.0 / AdaSprites.SCALE, 7.5 / AdaSprites.SCALE)
 	shape_node.shape = rect_shape
 	body.add_child(shape_node)
 	statue.add_child(body)
