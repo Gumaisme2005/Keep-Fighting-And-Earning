@@ -484,7 +484,7 @@ func _test_group_b_apply_modifier_once() -> void:
 	var fortified_max: int = orc.max_hp
 	_check(first, "B4: first FORTIFIED application succeeds")
 	_check(
-		bool(orc.get("is_elite")) and str(orc.get("elite_modifier")) == FORTIFIED,
+		orc.get("is_elite") == true and str(orc.get("elite_modifier")) == FORTIFIED,
 		"B5: elite state records FORTIFIED"
 	)
 	_check(
@@ -576,7 +576,7 @@ func _test_group_b_spawn_integration_applies_assignments() -> void:
 						"%s room %d spawn %d: BaseEnemy lacks elite fields" % [seed_text, room_index, spawn_index]
 					)
 					continue
-				var is_elite := bool(enemy.get("is_elite"))
+				var is_elite: bool = enemy.get("is_elite") == true
 				var modifier := str(enemy.get("elite_modifier"))
 				if room_index == target_room and spawn_index == target_spawn:
 					if not is_elite:
@@ -662,7 +662,7 @@ func _test_group_c_invalid_modifier_has_no_side_effects() -> void:
 		not applied and str(before) == str(after),
 		"C4: an undefined modifier is rejected without stat changes"
 	)
-	_check(not bool(orc.get("is_elite")), "C5: an undefined modifier leaves is_elite false")
+	_check(orc.get("is_elite") != true, "C5: an undefined modifier leaves is_elite false")
 	_free_node(orc)
 
 func _test_group_c_modifier_math() -> void:
@@ -773,7 +773,7 @@ func _test_group_d_normal_enemy_unchanged() -> void:
 		orc.damage == expected_damage and is_equal_approx(orc.attack_range, float(cfg.get("attack_range", 0.0))),
 		"D10: a normal enemy keeps damage and range"
 	)
-	_check(not bool(orc.get("is_elite")), "D11: a normal enemy is not elite")
+	_check(orc.get("is_elite") != true, "D11: a normal enemy is not elite")
 	_check(bool(module.call("can_be_elite", orc)), "D12: a regular Orc is eligible")
 	_free_node(orc)
 
@@ -1076,5 +1076,5 @@ func _test_group_f_normal_enemy_stats_unchanged() -> void:
 		is_equal_approx(normal.speed, float(cfg.get("speed", 0.0))),
 		"F6: a separate normal enemy keeps base speed"
 	)
-	_check(not bool(normal.get("is_elite")), "F7: the normal enemy is not accidentally elite")
+	_check(normal.get("is_elite") != true, "F7: the normal enemy is not accidentally elite")
 	_free_node(normal)

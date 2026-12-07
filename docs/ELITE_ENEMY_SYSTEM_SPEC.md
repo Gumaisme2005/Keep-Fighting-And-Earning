@@ -235,3 +235,16 @@ The RED suite `tests/test_elite_enemy_red.gd` covers the following groups:
 The suite reports `ELITE RED RESULTS: <passed> PASSED, <failed> FAILED` and exits
 non-zero while the feature is unimplemented. It contains no skips, ignores, or
 expected-failure markers.
+
+## 10. Commit 3 implementation note (architectural clarification)
+
+Commit 3 implements the selection contract only. `EliteSpawner.apply_modifier()`
+records the selected modifier on the instantiated enemy as node metadata
+(`is_elite`, `elite_modifier`) and deliberately does not change Max HP, Move
+Speed, damage, range, armor, AI, or visuals. Commit 4 will promote these values
+to first-class `BaseEnemy` fields and apply the `EliteEnemyModifier` stat
+multipliers.
+
+The `is_elite` / `elite_modifier` properties described in section 8.3 are
+therefore intentionally absent until Commit 4. Selection, planning, and spawn
+wiring are complete and deterministic in Commit 3.
