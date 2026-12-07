@@ -147,13 +147,14 @@ static func _build_hero_stats() -> Dictionary:
 		"ada_wong": {
 			"index": 8, "id": "ada_wong", "name": "Ada Wong", "role": "Crimson Espionage Agent",
 			"weapon": "Blacktail Silenced Pistol & Martial Arts", "skill_icon": "skill_aim",
-			"hp": 4, "armor": 2, "damage": 1, "speed": 168.0, "attack_cooldown": 0.28, "skill_cooldown": 22.0,
-			"fan_kick_cooldown": 3.0, "fan_kick_radius": 52.0, "fan_kick_mult": 2, "fan_kick_daze": 0.9,
-			"fan_kick_knockback": 36.0, "takedown_range": 110.0, "takedown_boss_hp_ratio": 0.5,
+			"hp": 4, "armor": 2, "damage": 1, "speed": 168.0, "attack_cooldown": 0.4, "skill_cooldown": 22.0,
+			"fan_kick_cooldown": 5.0, "fan_kick_radius": 52.0, "fan_kick_mult": 2, "fan_kick_daze": 0.5,
+			"fan_kick_knockback": 24.0, "takedown_range": 110.0, "takedown_boss_hp_ratio": 0.2,
+			"takedown_boss_max_damage": 30, "takedown_execute_threshold": 0.35, "takedown_non_execute_mult": 3,
 			"bullet_speed": 380.0, "bullet_range": 240.0,
 			"lore": "An enigmatic espionage agent clad in her signature RE4 crimson dress. Left Click fires precision silenced pistol rounds; Right Click executes a 180-degree Fan Kick that knocks back and dazes nearby foes; Q vaults onto a target for a Hurricanrana Neck-Clamp Takedown.",
-			"skill_q": "Crimson Neck-Clamp Takedown — Key Q: Vault onto a targeted foe in range, clamping their neck with a spinning hurricanrana. Instantly executes regular enemies, or deals 50% max HP damage to Bosses. Cooldown: 22s (max 30% CDR).",
-			"skill_rmb": "180-Degree Fan Kick — Right Click: Spin 180 degrees in a crimson crescent sweep dealing 2x damage, knocking enemies back, and dazing them for 0.9s. Cooldown: 3.0s."
+			"skill_q": "Crimson Neck-Clamp Takedown — Key Q: Vault onto a targeted foe in range. Executes regular enemies at or below 35% HP (otherwise deals 3x basic damage), or deals 20% max HP to Bosses (max 30 dmg). Cooldown: 22s (max 30% CDR).",
+			"skill_rmb": "180-Degree Fan Kick — Right Click: Spin 180 degrees in a crimson crescent sweep dealing 2x damage, knocking enemies back, and dazing them for 0.5s. Cooldown: 5.0s."
 		}
 	}
 	for hid in HERO_RESOURCES:

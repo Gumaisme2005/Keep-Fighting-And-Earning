@@ -23,7 +23,7 @@ func _ready() -> void:
 	sprite.sprite_frames = Sprites.bullet_frames()
 	sprite.centered = false
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.scale = Vector2.ONE * Sprites.SCALE
+	sprite.scale = Vector2.ONE * Sprites.BULLET_SCALE
 	sprite.use_parent_material = true
 	var left := dir.x < 0.0
 	sprite.flip_h = left
@@ -52,7 +52,10 @@ func _physics_process(delta: float) -> void:
 			var players := get_tree().get_nodes_in_group("player")
 			if not players.is_empty() and players[0].has_method("apply_on_hit_effects"):
 				bullet_dmg = players[0].apply_on_hit_effects(t, damage)
-			t.take_damage(bullet_dmg)
+			if t.has_method("receive_training_contact"):
+				t.receive_training_contact(self, bullet_dmg)
+			else:
+				t.take_damage(bullet_dmg)
 			_burst(world)
 			return
 
@@ -68,7 +71,7 @@ static func spawn_hit(world: Node, at: Vector2) -> void:
 	fx.sprite_frames = Sprites.bullet_frames()
 	fx.centered = false
 	fx.offset = Sprites.offset(false, Sprites.BULLET_FRAME, Sprites.BULLET_PIVOT)
-	fx.scale = Vector2.ONE * Sprites.SCALE
+	fx.scale = Vector2.ONE * Sprites.BULLET_SCALE
 	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	fx.z_index = 4
 	var mat := CanvasItemMaterial.new()

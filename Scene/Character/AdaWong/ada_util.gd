@@ -1,6 +1,6 @@
 extends RefCounted
 ## Shared helpers for Ada Wong: enemy lookup, boss detection, 180-degree fan arc check,
-## takedown damage calculation (instant execute on mobs, 50% max HP on bosses), LOS & stun.
+## takedown damage calculation (<=35% HP execute or 3x basic on mobs; 20% max HP capped at 30 on bosses), LOS & stun.
 
 const Stun = preload("res://Scene/Character/LuongTho/lt_stun.gd")
 const ENEMY_RADIUS := 8.0
@@ -73,10 +73,22 @@ static func in_180_arc(origin: Vector2, aim_dir: Vector2, target_pos: Vector2, r
 	# 180-degree front semicircle => dot product >= 0 (within -90..+90 degrees of aim)
 	return dir.dot(delta / dist) >= -0.001
 
+## Returns true if a non-boss target is at or below the execute HP threshold (default 35%).
+static func is_takedown_execute(target: Node, execute_threshold: float = 0.35) -> bool:
+	if target == null or not is_instance_valid(target) or is_boss(target):
+		return false
+	var cur_hp: int = int(target.get("hp")) if target.get("hp") != null else 1
+	var max_hp_val: int = int(target.get("max_hp")) if target.get("max_hp") != null else cur_hp
+	if max_hp_val <= 0:
+		max_hp_val = maxi(1, cur_hp)
+	return float(cur_hp) / float(max_hp_val) <= execute_threshold + 0.0001
+
 ## Calculates Q Hurricanrana Neck-Clamp Takedown damage:
-## - Bosses: 50% of max HP (rounded up, at least 1).
-## - Regular enemies: instant lethal execute.
-static func compute_takedown_damage(target: Node, boss_ratio: float = 0.5) -> int:
+## - Bosses: 20% of max HP (rounded up, at least 1), capped at boss_max_damage (default 30).
+## - Regular enemies <= 35% HP: instant lethal execute.
+## - Regular enemies > 35% HP: 3x basic attack damage.
+static func compute_takedown_damage(target: Node, boss_ratio: float = 0.2, basic_damage: int = 1,
+		boss_max_damage: int = 30, execute_threshold: float = 0.35, non_execute_mult: int = 3) -> int:
 	if target == null or not is_instance_valid(target):
 		return 0
 	var cur_hp: int = int(target.get("hp")) if target.get("hp") != null else 1
@@ -84,8 +96,10 @@ static func compute_takedown_damage(target: Node, boss_ratio: float = 0.5) -> in
 	if max_hp_val <= 0:
 		max_hp_val = maxi(1, cur_hp)
 	if is_boss(target):
-		return maxi(1, int(ceil(float(max_hp_val) * boss_ratio)))
-	return maxi(EXECUTE_MIN_DAMAGE, maxi(cur_hp, max_hp_val) * 2)
+		return mini(boss_max_damage, maxi(1, int(ceil(float(max_hp_val) * boss_ratio))))
+	if float(cur_hp) / float(max_hp_val) <= execute_threshold + 0.0001:
+		return maxi(EXECUTE_MIN_DAMAGE, maxi(cur_hp, max_hp_val) * 2)
+	return maxi(1, basic_damage * non_execute_mult)
 
 ## Selects best valid living target for Q Takedown within `max_range` and clear LOS,
 ## preferring enemies closest to `aim_dir` and shortest distance.
@@ -94,7 +108,7 @@ static func find_takedown_target(world: Node, origin: Vector2, aim_dir: Vector2,
 	var best: Node2D = null
 	var best_score: float = INF
 	for t in enemies(world):
-		if t.get("is_immovable") == true:
+		if t.get("is_immovable") == true and not t.has_method("receive_training_contact"):
 			continue
 		var pt := hit_point(t)
 		var delta := pt - origin

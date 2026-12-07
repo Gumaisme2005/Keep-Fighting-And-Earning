@@ -1,11 +1,11 @@
 extends "res://Scene/Character/Player 1_Pyrois/player.gd"
 ## Ada Wong (RE4 Crimson Dress) - Crimson Espionage Agent (hero #9).
-##   Left Click   Blacktail Silenced Pistol: crisp high-velocity rounds along the aim.
+##   Left Click   Blacktail Silenced Pistol: crisp high-velocity rounds along the aim (CD: 0.40s).
 ##   Right Click  180-degree Fan Kick: spinning crimson crescent sweep dealing 2x damage,
-##                knockback, and 0.9s daze to all enemies in a 180-degree front arc (CD: 3.0s).
+##                knockback (24px), and 0.5s daze to all enemies in a 180-degree front arc (CD: 5.0s).
 ##   Q            Crimson Neck-Clamp Takedown: acrobatic hurricanrana vault onto a target
-##                in range (110px + LOS). Instantly executes regular enemies; deals 50% max HP
-##                damage to Bosses. Cooldown: 22s (max 30% CDR). Does not consume CD if no target.
+##                in range (110px + LOS). Executes regular enemies at <=35% HP (otherwise 3x basic dmg);
+##                deals 20% max HP (max 30 dmg) to Bosses. Cooldown: 22s (max 30% CDR). Does not consume CD if no target.
 ## Every timer runs in physics time and every input goes through the replay stream.
 
 const Sprites = preload("res://Scene/Character/AdaWong/AdaSprites.gd")
@@ -17,16 +17,19 @@ const TORSO_Y := -14.0
 const TAKEDOWN_CDR_CAP := 0.30
 const TAKEDOWN_LEAP_TIME := 0.18
 
-var fan_kick_cooldown: float = 3.0
+var fan_kick_cooldown: float = 5.0
 var fan_kick_radius: float = 52.0
 var fan_kick_mult: int = 2
-var fan_kick_daze: float = 0.9
-var fan_kick_knockback: float = 36.0
+var fan_kick_daze: float = 0.5
+var fan_kick_knockback: float = 24.0
 var takedown_range: float = 110.0
-var takedown_boss_hp_ratio: float = 0.5
+var takedown_boss_hp_ratio: float = 0.2
+var takedown_boss_max_damage: int = 30
+var takedown_execute_threshold: float = 0.35
+var takedown_non_execute_mult: int = 3
 var bullet_speed: float = 380.0
 var bullet_range: float = 240.0
-var pistol_cooldown: float = 0.28
+var pistol_cooldown: float = 0.4
 
 var facing: float = 1.0
 var q_cd: float = 0.0
@@ -41,6 +44,7 @@ var _fired: bool = false
 var _untouchable: bool = false
 var _kick_dir: Vector2 = Vector2.RIGHT
 var _shot_dir: Vector2 = Vector2.RIGHT
+var _shot_aim: Vector2 = Vector2.RIGHT
 var _takedown_target: Node2D = null
 var _takedown_start_pos: Vector2 = Vector2.ZERO
 var _takedown_end_pos: Vector2 = Vector2.ZERO
@@ -56,6 +60,9 @@ func _ready() -> void:
 	fan_kick_knockback = float(cfg.get("fan_kick_knockback", fan_kick_knockback))
 	takedown_range = float(cfg.get("takedown_range", takedown_range))
 	takedown_boss_hp_ratio = float(cfg.get("takedown_boss_hp_ratio", takedown_boss_hp_ratio))
+	takedown_boss_max_damage = int(cfg.get("takedown_boss_max_damage", takedown_boss_max_damage))
+	takedown_execute_threshold = float(cfg.get("takedown_execute_threshold", takedown_execute_threshold))
+	takedown_non_execute_mult = int(cfg.get("takedown_non_execute_mult", takedown_non_execute_mult))
 	bullet_speed = float(cfg.get("bullet_speed", bullet_speed))
 	bullet_range = float(cfg.get("bullet_range", bullet_range))
 	pistol_cooldown = float(cfg.get("attack_cooldown", pistol_cooldown))
@@ -217,6 +224,7 @@ func _step_move(delta: float, direction: Vector2) -> void:
 # ------------------------------------------------------------------ Left Click: Blacktail Pistol
 func _start_shoot() -> void:
 	_face_aim()
+	_shot_aim = current_aim_offset
 	_shot_dir = current_aim_offset.normalized() if current_aim_offset.length_squared() > 0.01 else Vector2(facing, 0.0)
 	shot_cd = pistol_cooldown / maxf(_rate(), 0.2)
 	_begin("shoot", "shoot")
@@ -234,16 +242,26 @@ func _fire_bullet() -> void:
 	var world := _world()
 	if world == null:
 		return
-	var dir := _shot_dir
 	var spawn_pos := frame_point(Sprites.BULLET_SPAWN)
 	if Util.is_wall(world, spawn_pos):
-		spawn_pos = global_position + Vector2(0, TORSO_Y)
+		var muzzle_y := (Sprites.BULLET_SPAWN.y - Sprites.PIVOT.y) * Sprites.SCALE + FEET_Y
+		spawn_pos = global_position + Vector2(0, muzzle_y)
+	# Converge bullet trajectory from the exact gun muzzle toward the player's aim point
+	# so shots always originate at the pistol barrel AND hit the aimed target in all directions.
+	var dir := _shot_dir
+	if _shot_aim.length_squared() > 16.0:
+		var to_aim := (global_position + _shot_aim) - spawn_pos
+		if to_aim.length_squared() > 16.0 and to_aim.dot(_shot_dir) > 0.0:
+			dir = to_aim.normalized()
 	var b: Node2D = Bullet.new()
 	b.dir = dir
 	b.speed = bullet_speed
 	b.max_range = bullet_range
 	b.damage = get_total_damage()
 	b.global_position = spawn_pos
+	b.set_meta("training_owner", weakref(self))
+	if has_meta("training_fact"):
+		b.set_meta("training_fact", get_meta("training_fact"))
 	world.add_child(b)
 	shots_fired += 1
 	_sfx("ada_shot")
@@ -280,7 +298,10 @@ func _execute_fan_kick_hit() -> void:
 		if not Util.sees(world, origin, pt):
 			continue
 		var dmg := apply_on_hit_effects(t, base_dmg)
-		t.take_damage(dmg)
+		if t.has_method("receive_training_contact"):
+			t.receive_training_contact(self, dmg)
+		else:
+			t.take_damage(dmg)
 		Bullet.spawn_hit(world, pt)
 		# Knockback away from Ada (clamped safely against walls)
 		if t.get("is_immovable") != true and t.get("is_dead") != true:
@@ -355,17 +376,27 @@ func _execute_takedown_impact() -> void:
 		return
 	var world := _world()
 	var is_boss_target := Util.is_boss(_takedown_target)
-	var dmg := Util.compute_takedown_damage(_takedown_target, takedown_boss_hp_ratio)
-	_takedown_target.take_damage(dmg)
+	var executed := (not is_boss_target) and Util.is_takedown_execute(_takedown_target, takedown_execute_threshold)
+	var dmg := Util.compute_takedown_damage(
+		_takedown_target, takedown_boss_hp_ratio, get_total_damage(),
+		takedown_boss_max_damage, takedown_execute_threshold, takedown_non_execute_mult
+	)
+	if _takedown_target.has_method("receive_training_contact"):
+		_takedown_target.receive_training_contact(self, dmg)
+	else:
+		_takedown_target.take_damage(dmg)
 	takedowns_completed += 1
 	var fx_pos := Util.hit_point(_takedown_target)
 	Bullet.spawn_hit(world, fx_pos)
 	if is_boss_target:
 		_sfx("ada_takedown_boss")
-		gameplay_feedback(&"show_banner", ["CRIMSON TAKEDOWN: -50% BOSS HP!", Color(0.98, 0.24, 0.36)])
-	else:
+		gameplay_feedback(&"show_banner", ["CRIMSON TAKEDOWN: -%d BOSS HP!" % dmg, Color(0.98, 0.24, 0.36)])
+	elif executed:
 		_sfx("ada_takedown_snap")
 		gameplay_feedback(&"show_banner", ["INSTANT EXECUTE!", Color(0.98, 0.24, 0.36)])
+	else:
+		_sfx("ada_takedown_snap")
+		gameplay_feedback(&"show_banner", ["CRIMSON TAKEDOWN!", Color(0.98, 0.24, 0.36)])
 
 # ------------------------------------------------------------------ damage
 func take_damage(amount: int, armor_piercing: float = 0.0) -> void:

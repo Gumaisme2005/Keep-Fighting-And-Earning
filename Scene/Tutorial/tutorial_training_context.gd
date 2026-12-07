@@ -6,7 +6,7 @@ const World = preload("res://Scene/Tutorial/training_world.gd")
 const Movement = preload("res://Scene/Tutorial/tutorial_movement_observer.gd")
 const Target = preload("res://Scene/Tutorial/training_target.tscn")
 const ALLOWED_EFFECTS: Array[String] = ["arrow.gd", "bomb.gd", "summon.gd", "room_blast.gd", "room_laser.gd",
-	"room_lightning.gd", "room_pull.gd", "room_fire.gd", "air_cannon_shot.gd", "dora_walker.gd", "ice_spikes.gd"]
+	"room_lightning.gd", "room_pull.gd", "room_fire.gd", "air_cannon_shot.gd", "dora_walker.gd", "ice_spikes.gd", "ada_bullet.gd"]
 var session: RefCounted
 var session_id: String
 var viewport: SubViewport
@@ -148,7 +148,7 @@ func _capture_effect(effect: Node) -> void:
 		return
 	if effect.get("caster") != null and effect.get("caster") != hero:
 		return
-	if script_name in ["arrow.gd", "bomb.gd", "ice_spikes.gd"]:
+	if script_name in ["arrow.gd", "bomb.gd", "ice_spikes.gd", "ada_bullet.gd"]:
 		var owner_ref: WeakRef = effect.get_meta("training_owner", null)
 		if owner_ref == null or owner_ref.get_ref() != hero:
 			return
@@ -159,7 +159,7 @@ func _capture_effect(effect: Node) -> void:
 	var fact: String = effect.get_meta("training_fact", hero.get_meta("training_fact"))
 	if not _facts.has(fact):
 		return
-	var expected_kind: StringName = &"basic" if script_name in ["arrow.gd", "air_cannon_shot.gd", "summon.gd"] else &"skill"
+	var expected_kind: StringName = &"basic" if script_name in ["arrow.gd", "air_cannon_shot.gd", "summon.gd", "ada_bullet.gd"] else &"skill"
 	if _facts[fact]["kind"] != expected_kind:
 		return
 	effect.set_meta("training_fact", fact)

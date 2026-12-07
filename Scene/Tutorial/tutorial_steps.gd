@@ -4,7 +4,7 @@ extends RefCounted
 enum Step { MOVEMENT, BASIC_ATTACK, HERO_SKILL, PICKUP_ITEM, EQUIP_ITEM,
 	HEALTH_AND_ARMOR, USE_POTION, DUNGEON_ENTRY }
 
-const HERO_COUNT: int = 8
+const HERO_COUNT: int = 9
 const MAX_REQUIRED: int = 10000
 const EVENT_TYPES: Array[StringName] = [
 	&"movement_verified", &"basic_attack_hit", &"hero_skill_effect", &"item_picked_up",
