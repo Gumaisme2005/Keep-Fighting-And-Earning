@@ -6,6 +6,11 @@ const FORTIFIED_PRIMARY := Color("e8b94f")
 const SWIFT_PRIMARY := Color("49c5e8")
 static var _texture_bounds: Dictionary = {}
 static var _animation_tops: Dictionary = {}
+static var _outline_frames: Dictionary = {}
+const OUTLINE_PADDING: int = 1
+
+var _sprite: AnimatedSprite2D
+var _outline: Sprite2D
 
 var _enemy: Node2D
 var _ring: GroundRing
@@ -63,6 +68,7 @@ func _ready() -> void:
 	_place_geometry()
 	add_child(_ring)
 	add_child(_badge)
+	_create_outline()
 	visibility_changed.connect(refresh_animation)
 	refresh_animation()
 
@@ -118,12 +124,67 @@ static func _living_animation_tops(frames: SpriteFrames) -> Vector2:
 ## Called by BaseEnemy activation and inherited visibility changes, not polling.
 func refresh_animation() -> void:
 	set_process(not _stopped and is_instance_valid(_enemy) and _enemy.get("is_active") == true and is_visible_in_tree())
+	if is_instance_valid(_outline):
+		_outline.visible = not _stopped and is_visible_in_tree()
+		if is_processing(): _sync_outline()
 
 func stop() -> void:
 	_stopped = true
 	hide()
 	set_process(false)
+	if is_instance_valid(_outline): _outline.hide()
 
 func _process(delta: float) -> void:
 	_phase = fmod(_phase + delta * _pulse_rate, TAU)
 	_ring.modulate.a = 0.72 + 0.12 * sin(_phase)
+	_sync_outline()
+
+func _create_outline() -> void:
+	_sprite = _enemy.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	if _sprite == null or _sprite.sprite_frames == null: return
+	# Bake each atlas region once, including padding outside its texture edges.
+	# No atlas sampling shader, per-frame image creation or combat material writes.
+	for animation in _sprite.sprite_frames.get_animation_names():
+		for index in range(_sprite.sprite_frames.get_frame_count(animation)):
+			_cache_outline(_sprite.sprite_frames.get_frame_texture(animation, index))
+	_outline = Sprite2D.new()
+	_outline.name = "EliteOutline"
+	_outline.z_index = -1
+	_outline.self_modulate = _ring.accent
+	_outline.self_modulate.a = 0.85
+	_sprite.add_child(_outline)
+	_sprite.frame_changed.connect(_sync_outline)
+	_sprite.animation_changed.connect(_sync_outline)
+	_sync_outline()
+
+static func _cache_outline(texture: Texture2D) -> void:
+	if texture == null or _outline_frames.has(texture): return
+	var image := texture.get_image()
+	if image == null: return
+	var size := image.get_size()
+	var padded := Image.create(size.x + 2, size.y + 2, false, Image.FORMAT_RGBA8)
+	padded.blit_rect(image, Rect2i(Vector2i.ZERO, size), Vector2i.ONE)
+	var mask := BitMap.new()
+	mask.create_from_image_alpha(padded, 0.5)
+	mask.grow_mask(OUTLINE_PADDING, Rect2i(Vector2i.ZERO, padded.get_size()))
+	var border := Image.create(size.x + 2, size.y + 2, false, Image.FORMAT_RGBA8)
+	var used := padded.get_used_rect().grow(1).intersection(Rect2i(Vector2i.ZERO, padded.get_size()))
+	for y in range(used.position.y, used.end.y):
+		for x in range(used.position.x, used.end.x):
+			if mask.get_bit(x, y) and padded.get_pixel(x, y).a <= 0.5:
+				border.set_pixel(x, y, Color.WHITE)
+	_outline_frames[texture] = ImageTexture.create_from_image(border)
+
+func _sync_outline() -> void:
+	if not is_instance_valid(_outline) or _sprite.sprite_frames == null: return
+	var texture := _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame)
+	_outline.texture = _outline_frames.get(texture)
+	_outline.centered = _sprite.centered
+	_outline.offset = _sprite.offset - (Vector2.ZERO if _sprite.centered else Vector2.ONE)
+	_outline.flip_h = _sprite.flip_h
+	_outline.flip_v = _sprite.flip_v
+
+func _exit_tree() -> void:
+	# The drawing child inherits the source sprite's transform/lighting/tint.
+	# Also release it if only this component is removed during a preview.
+	if is_instance_valid(_outline): _outline.queue_free()

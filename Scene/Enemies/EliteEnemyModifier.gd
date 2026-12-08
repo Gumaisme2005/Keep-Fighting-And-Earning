@@ -19,6 +19,18 @@ const SWIFT: String = "SWIFT"
 ## Applied to the already rounded, floor-scaled normal coin reward.
 const COIN_REWARD_MULTIPLIER: float = 1.5
 
+## Shared pure species contract for planning, runtime conversion and rewards.
+const ELIGIBLE_SCENES: Dictionary = {
+	"orc": "res://Scene/Enemies/Orc/orc.tscn",
+	"skeleton": "res://Scene/Enemies/Skeleton/skeleton.tscn",
+	"skeleton_archer": "res://Scene/Enemies/Skeleton Archer/skeleton_archer.tscn",
+	"vampire": "res://Scene/Enemies/Vampire/vampire.tscn",
+	"werewolf": "res://Scene/Enemies/Werewolf/werewolf.tscn",
+}
+
+static func is_eligible_species(balance_id: String, scene_path: String) -> bool:
+	return ELIGIBLE_SCENES.has(balance_id) and (scene_path.is_empty() or scene_path == ELIGIBLE_SCENES[balance_id])
+
 const HP_MULTIPLIER_KEY: String = "hp_multiplier"
 const SPEED_MULTIPLIER_KEY: String = "speed_multiplier"
 const MAX_HP_KEY: String = "max_hp"

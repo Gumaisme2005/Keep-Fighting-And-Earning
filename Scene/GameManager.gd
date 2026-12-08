@@ -736,9 +736,7 @@ func spawn_kill_coins(enemy: Node2D, reward_key: String) -> void:
 	var total: int = roll_kill_coin_reward(reward_key, summoned, rng)
 	# Runtime fields are authoritative; compatibility metadata alone earns no bonus.
 	# Keep the normal roll/floor rounding before the pure, once-only Elite policy.
-	if enemy is BaseEnemy and enemy.is_elite and not summoned and not enemy.is_in_group("boss") \
-			and enemy.enemy_balance_id in ["orc", "skeleton", "skeleton_archer", "vampire", "werewolf"] \
-			and enemy.scene_file_path != "res://Scene/Enemies/Armored_orc/armored_orc.tscn" \
+	if enemy is BaseEnemy and enemy.is_elite and enemy.has_elite_eligibility() \
 			and reward_key.to_lower() != "armored_orc" and not BalanceData.is_boss_reward(reward_key):
 		total = EliteRewards.get_coin_reward(total, enemy.elite_modifier)
 	if total <= 0:
