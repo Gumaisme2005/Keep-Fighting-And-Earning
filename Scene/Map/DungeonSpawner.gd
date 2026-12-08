@@ -163,7 +163,8 @@ static func _planned_elite_assignment(gen: TileMap, room_index: int, spawn_index
 	return assignment
 
 static func spawn_entities(gen: TileMap) -> void:
-	if gen.generated_rooms.is_empty():
+	# Both direct callers and the generator wrapper share the same floor guard.
+	if gen.entities_ready or gen.generated_rooms.is_empty():
 		return
 
 	if gen.the_player == null:
@@ -300,6 +301,7 @@ static func spawn_entities(gen: TileMap) -> void:
 	if gen.is_inside_tree() and gen.get_node_or_null("/root/AudioManager") != null:
 		AudioManager.play_bgm("dungeon")
 
+	gen.entities_ready = is_instance_valid(gen.the_player) and gen.is_ancestor_of(gen.the_player)
 	gen.room_state_changed.emit()
 
 static func spawn_portal(gen: TileMap, pos: Vector2) -> void:
