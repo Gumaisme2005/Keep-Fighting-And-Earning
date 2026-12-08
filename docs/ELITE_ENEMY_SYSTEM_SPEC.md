@@ -258,3 +258,49 @@ multipliers.
 The first-class `is_elite` / `elite_modifier` fields are intentionally introduced
 in Commit 4. Selection, planning, and spawn wiring are complete and deterministic
 in Commit 3.
+
+## 11. Commit 5 verification and lifecycle notes
+
+Commit 4 implements the first-class runtime fields and the spawn-only modifier
+API. Commit 5 verifies the existing gameplay contract; it adds no Elite rewards.
+
+- `DungeonGenerator.spawn_entities()` and direct `DungeonSpawner.spawn_entities()`
+  calls are repeat-safe for an initialized floor. They reuse `entities_ready` as
+  a guard; repeated wrapper calls do not re-emit `entities_initialized`.
+- `generate_dungeon()` resets readiness and rebuilds the plans. It is a layout /
+  planning operation, not a live-entity teardown API. `next_level()` remains the
+  supported live floor transition: remove old entities, regenerate, defer spawn.
+- Selection tests use 10,000 fixed room identities **per floor** for floors
+  1, 2, 3, 4, 5, 6, 7 and 12, with seed `ELITE-DISTRIBUTION-V1`. Expected counts
+  use the independent specification probabilities. Zero-probability tiers must
+  select exactly zero; other counts must be within six binomial standard
+  deviations, `6 * sqrt(N * p * (1 - p))`. Modifier weights use the same six-sigma
+  rule around 50% of selected rooms. The fixed corpus and conservative bands
+  avoid flaky sampling while detecting materially incorrect probabilities.
+- Stable selection traces include the counts and a SHA-256 digest of selected
+  room/index/modifier tuples. Runtime traces cover initialized stats, floor
+  transitions, room clearing and unchanged rewards; no timestamps or instance IDs.
+
+The same stdlib Python gate runs locally and in CI:
+
+```text
+python tests/run_elite_verification.py --godot <executable> --cross-fps
+python tests/run_elite_verification.py --godot <executable> --cross-fps --import-project --regressions
+python -m unittest discover -s tests -p test_elite_runner.py -v
+```
+
+`run_tests.bat` invokes this gate before its existing suites. Set `GODOT_BIN` or
+put Godot on PATH; no machine-specific path is required. The gate runs all four
+Elite suites even if one fails. Selection and Runtime run at 30 and 144 FPS with
+mandatory nonempty, matching traces. `--regressions` additionally runs floor
+balance, AI, navigation, attack timing, dungeon units, room acceptance, coins and
+replay security. Every process uses a fresh save profile. Evidence includes exact
+commands, process exit codes, counts, diagnostics and traces in ignored
+`.godot/elite_verification/run-*/results.json` and logs.
+
+The gate rejects timeouts, nonzero process exits, parser/script/resource errors,
+failed assertions, missing/duplicate/malformed summaries and trace mismatches.
+ANSI console colors cannot hide errors. On Windows only, the exact pre-existing
+startup message `ERROR: Failed to read the root certificate store.` is recorded
+as an environmental warning; all other errors and all Linux CI errors fail the
+gate. This exception does not alter any existing CI checks or unrelated runners.

@@ -130,6 +130,7 @@ func get_effective_seed_string() -> String:
 	return map_seed + "_" + str(current_level)
 
 func generate_dungeon() -> void:
+	entities_ready = false
 	clear()
 	_configure_enemy_density()
 	rng.seed = get_effective_seed_string().hash()
@@ -179,7 +180,8 @@ func plan_elite_assignments() -> void:
 	Spawner.plan_elite_assignments(self)
 
 func spawn_entities() -> void:
-	entities_ready = false
+	if entities_ready:
+		return
 	Spawner.spawn_entities(self)
 	entities_ready = not generated_rooms.is_empty() and is_instance_valid(the_player) and is_ancestor_of(the_player)
 	if entities_ready:

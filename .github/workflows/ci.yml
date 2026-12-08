@@ -35,6 +35,23 @@ jobs:
       - name: Verify Issue 75 evidence runner rejects incomplete or failed suites
         run: python3 -m unittest discover -s tests -p test_issue75_runner.py -v
 
+      - name: Verify Elite evidence runner rejects incomplete or failed suites
+        run: python3 -m unittest discover -s tests -p test_elite_runner.py -v
+
+      - name: Run all four Elite suites with Selection and Runtime at 30 and 144 FPS
+        timeout-minutes: 15
+        run: python3 tests/run_elite_verification.py --godot godot --cross-fps
+
+      - name: Upload Elite Verification Evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: elite-verification-evidence
+          include-hidden-files: true
+          path: |
+            .godot/elite_verification/run-*/results.json
+            .godot/elite_verification/run-*/*.log
+
       - name: Verify Tutorial evidence runner rejects incomplete or failed suites
         run: python3 -m unittest discover -s tests -p test_tutorial_runner.py -v
 

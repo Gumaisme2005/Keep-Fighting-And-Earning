@@ -52,6 +52,7 @@ func run() -> void:
 		return
 
 	_test_a_floor_chance_table()
+	_test_selection_distribution()
 	_test_a_planning_only_combat_rooms()
 	_test_a_floors_1_and_2_have_no_elite()
 
@@ -89,6 +90,42 @@ func _finish() -> void:
 	print("ELITE SELECTION RESULTS: %d PASSED, %d FAILED" % [_passed, _failed])
 	print("==================================================================\n")
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## Fixed corpus: 10,000 room identities for EACH boundary floor. Six-sigma
+## binomial bands are deliberately conservative; no global RNG or random seeds.
+func _test_selection_distribution() -> void:
+	const SAMPLES := 10000
+	for floor_number in [1, 2, 3, 4, 5, 6, 7, 12]:
+		var eligible: Array = [2, 5, 9]
+		var selected := 0
+		var fortified := 0
+		var swift := 0
+		var valid := true
+		var input_unchanged := true
+		var digest := HashingContext.new()
+		digest.start(HashingContext.HASH_SHA256)
+		for room_index in range(SAMPLES):
+			var result := _select(_combat_type(), floor_number, room_index, "ELITE-DISTRIBUTION-V1", eligible)
+			input_unchanged = input_unchanged and eligible == [2, 5, 9]
+			if result.is_empty():
+				continue
+			selected += 1
+			valid = valid and result.size() == 2 and int(result.get("spawn_index", -1)) in [2, 5, 9]
+			var modifier := str(result.get("modifier", ""))
+			valid = valid and modifier in [FORTIFIED, SWIFT]
+			fortified += int(modifier == FORTIFIED)
+			swift += int(modifier == SWIFT)
+			digest.update(("%d:%d:%s;" % [room_index, int(result.get("spawn_index", -1)), modifier]).to_utf8_buffer())
+		# Independent contract values, not spawn_chance_for_floor().
+		var probability := 0.0 if floor_number <= 2 else (0.10 if floor_number <= 4 else (0.15 if floor_number <= 6 else 0.20))
+		var count_tolerance := 6.0 * sqrt(SAMPLES * probability * (1.0 - probability))
+		_check(absf(selected - SAMPLES * probability) <= count_tolerance, "Distribution floor %d matches probability" % floor_number)
+		_check(valid, "Distribution floor %d only assigns eligible indices and supported modifiers" % floor_number)
+		_check(input_unchanged, "Distribution floor %d never mutates input" % floor_number)
+		if probability > 0.0:
+			_check(selected > 0 and absf(fortified - selected * 0.5) <= 6.0 * sqrt(selected * 0.25), "Distribution floor %d has uniform modifier weights" % floor_number)
+		print("[TRACE] elite distribution floor=%d n=%d selected=%d fortified=%d swift=%d sha256=%s" % [floor_number, SAMPLES, selected, fortified, swift, digest.finish().hex_encode()])
 
 
 # --- ASSERTION / MODULE HELPERS ---
