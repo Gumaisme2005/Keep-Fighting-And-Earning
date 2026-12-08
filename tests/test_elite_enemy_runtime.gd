@@ -287,7 +287,8 @@ func test_room_clearing_and_rewards() -> void:
 		var rewards := reward_signature(map)
 		if modifier.is_empty():
 			normal_rewards = rewards
-		check(rewards == normal_rewards and rewards[0] > 0 and rewards[1].size() == 2, "Normal equipment/potion/coin rewards preserved without bonuses: " + modifier)
+		var expected_coins := 6 if modifier.is_empty() else roundi(6.0 * 1.5)
+		check(rewards[0] == expected_coins and normal_rewards[0] == 6 and rewards[1] == normal_rewards[1] and rewards[1].size() == 2, "Approved Elite coins; identical equipment/potion rewards: " + modifier)
 		var deadline := Time.get_ticks_msec() + 5000
 		while is_instance_valid(enemy) and Time.get_ticks_msec() < deadline:
 			await get_tree().process_frame

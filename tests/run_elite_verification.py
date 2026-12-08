@@ -19,6 +19,7 @@ ELITE = {
     'test_elite_enemy_red': 'ELITE RED RESULTS',
     'test_elite_enemy_runtime': 'ELITE RUNTIME RESULTS',
     'test_elite_visual': 'ELITE VISUAL RESULTS',
+    'test_elite_reward': 'ELITE REWARD RESULTS',
 }
 REGRESSIONS = {
     'test_enemy_floor_balance': 'ENEMY FLOOR RESULTS',
@@ -30,7 +31,7 @@ REGRESSIONS = {
     'test_coins': 'TEST RESULTS',
     'test_replay_security': 'TEST RESULTS',
 }
-TRACE_SUITES = {'test_elite_selection', 'test_elite_enemy_runtime'}
+TRACE_SUITES = {'test_elite_selection', 'test_elite_enemy_runtime', 'test_elite_reward'}
 
 
 def analyze(output, code, marker, windows=False):

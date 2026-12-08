@@ -94,11 +94,17 @@ class EliteRunnerTests(unittest.TestCase):
              patch('run_elite_verification.run_process', side_effect=fake_process) as run, \
              redirect_stdout(io.StringIO()):
             code = main()
-        self.assertEqual(run.call_count, 7)  # All five suites, including both FPS.
+        self.assertEqual(run.call_count, 9)  # All six suites, three at both FPS.
         commands = [call.args[0] for call in run.call_args_list]
         self.assertEqual({Path(command[-1]).stem for command in commands}, set(ELITE))
+        self.assertEqual(set(ELITE), {'test_elite_enemy_modifier', 'test_elite_selection',
+                                    'test_elite_enemy_red', 'test_elite_enemy_runtime',
+                                    'test_elite_visual', 'test_elite_reward'})
+        for suite in ['test_elite_selection', 'test_elite_enemy_runtime', 'test_elite_reward']:
+            self.assertEqual([command[command.index('--max-fps') + 1] for command in commands
+                              if Path(command[-1]).stem == suite], ['30', '144'])
         self.assertEqual(sum('--script' in command for command in commands), 1)
-        self.assertEqual(len({call.args[1] for call in run.call_args_list}), 7)
+        self.assertEqual(len({call.args[1] for call in run.call_args_list}), 9)
         return code
 
     def test_gate_runs_all_suites_and_preserves_failed_exit_code(self):

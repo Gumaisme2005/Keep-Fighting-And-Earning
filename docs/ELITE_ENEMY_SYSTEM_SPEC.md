@@ -1,8 +1,9 @@
-# Elite Enemy System — Specification (Commit 1)
+# Elite Enemy System — Specification (through Commit 7)
 
-Status: **Accepted contract for implementation.** This document defines the MVP
-behaviour that Commits 2–3 must implement. Commit 1 adds only this specification
-and the RED acceptance tests; no production code is changed.
+Status: **Accepted contract.** Sections 1–10 record the original selection MVP
+and its staged implementation. Sections 11–12 describe verification and visuals.
+Section 13 defines the current approved coin reward contract, superseding the
+historical no-bonus behavior of Commits 1–6.
 
 Test entry point:
 
@@ -262,7 +263,9 @@ in Commit 3.
 ## 11. Commit 5 verification and lifecycle notes
 
 Commit 4 implements the first-class runtime fields and the spawn-only modifier
-API. Commit 5 verifies the existing gameplay contract; it adds no Elite rewards.
+API. Commit 5 verified the then-current gameplay contract with no Elite bonus.
+That historical coin policy is superseded by section 13; equipment/potion
+invariants and the lifecycle guards still apply.
 
 - `DungeonGenerator.spawn_entities()` and direct `DungeonSpawner.spawn_entities()`
   calls are repeat-safe for an initialized floor. They reuse `entities_ready` as
@@ -279,7 +282,8 @@ API. Commit 5 verifies the existing gameplay contract; it adds no Elite rewards.
   avoid flaky sampling while detecting materially incorrect probabilities.
 - Stable selection traces include the counts and a SHA-256 digest of selected
   room/index/modifier tuples. Runtime traces cover initialized stats, floor
-  transitions, room clearing and unchanged rewards; no timestamps or instance IDs.
+  transitions, room clearing and rewards; no timestamps or instance IDs. Commit 7
+  intentionally changes only the Elite coin portion of those reward traces.
 
 The same stdlib Python gate runs locally and in CI:
 
@@ -291,7 +295,7 @@ python -m unittest discover -s tests -p test_elite_runner.py -v
 
 `run_tests.bat` invokes this gate before its existing suites. Set `GODOT_BIN` or
 put Godot on PATH; no machine-specific path is required. The gate runs all configured
-Elite suites even if one fails. Selection and Runtime run at 30 and 144 FPS with
+Elite suites even if one fails. Selection, Runtime and Reward run at 30 and 144 FPS with
 mandatory nonempty, matching traces. `--regressions` additionally runs floor
 balance, AI, navigation, attack timing, dungeon units, room acceptance, coins and
 replay security. Every process uses a fresh save profile. Evidence includes exact
@@ -346,3 +350,84 @@ walk, attack, windup, hidden and death PNGs under ignored `.godot/elite_commit6/
 This controlled preview demonstrates presentation; it is not a full dungeon
 playthrough or a performance benchmark. Headless tests alone do not prove visual
 quality, and preview lighting does not replace manual review across real rooms.
+
+## 13. Commit 7 approved coin rewards
+
+Both FORTIFIED and SWIFT receive **1.5 times the final normal coin reward**.
+Normal enemies retain 1.0. First perform the existing base roll and floor scaling,
+including its rounding; then apply `roundi(float(normal_reward) * 1.5)` exactly
+once. Examples: 0 → 0, 2 → 3, 3 → 5, 4 → 6, 7 → 11, 10 → 15. The pure
+`EliteEnemyModifier.get_coin_reward_multiplier()` / `get_coin_reward()` API owns
+the multiplier; invalid identifiers preserve the normal reward. Existing stat
+configuration and supported modifier ordering are unchanged.
+
+GameManager grants the bonus only to a BaseEnemy with authoritative
+`is_elite == true`, an exact supported `elite_modifier`, and one of the five
+eligible balance IDs: orc, skeleton, skeleton_archer, vampire, werewolf.
+Compatibility metadata alone grants nothing. Boss-group enemies, boss reward
+keys, Armored Orc identity/scene/reward key, summoned enemies, unsupported IDs
+and malformed modifiers retain their existing rewards even with forged Elite
+state. Reward calculation does not re-evaluate spawn eligibility at death.
+
+The existing pipeline remains: BaseEnemy death guard → register one kill and
+one perk callback → normal seeded coin roll/floor rounding → Elite calculation
+→ split pickups → deferred creation → existing collect/wallet APIs. No additional
+RNG roll is consumed. The regular cap is still six pieces; boss cap is fourteen.
+Pickup values sum to the calculated total; wallet cap remains 9,999,999.
+EliteSpawner and EliteVisual have no reward responsibility.
+
+Repeated lethal damage and `_die()` calls stop at `is_dead`. Animation completion
+does not register another kill. Existing loot guards prevent repeated drops;
+pickup `_collected` prevents collect/cleanup double credit. Same-frame deaths
+retain their individual kill-index seeds. Same-run floor removal credits outstanding
+pickups; deferred creation retains its existing missing-parent fallback. Both
+deferred and live pickups reject another `run_id`. Replay still routes through
+`add_coins()`, which refuses wallet changes; replay tests compare wallet file bytes.
+These are existing safeguards verified by the new suite, not new persistence rules.
+
+Equipment probabilities, full item contents/rarity, potion probabilities and pity,
+shared balance resources, perk callbacks, shops, save formats and replay
+serialization are unchanged. Coin totals (and sometimes piece counts before the
+six-piece cap) intentionally differ. Legacy replay outcomes across gameplay
+versions have **not** been verified: changed pickup totals/counts may affect old
+playback. Wallet protection does not imply backward-compatible gameplay replay.
+
+`test_elite_reward.tscn` is the sixth gate suite. It checks independently calculated
+rounding, floor ordering, both modifiers/all five species, exclusions, split values,
+collection/caps/cleanup, duplicate death/animation callbacks, simultaneous kills,
+matched equipment/potion/pity/perk RNG, shared resources, replay and run isolation.
+Its fixed repeated fixtures emit deterministic reward traces at 30/144 FPS.
+The existing runtime room fixture keeps seed/loot seed and normal six coins;
+FORTIFIED and SWIFT change from six to nine coins. Both retain
+`Dwarven Steel Breastplate` and `Phial of the Star Queen`, one kill and one room
+clear. Selection and initialization/floor lifecycle traces must remain unchanged.
+
+Verification commands (Windows may use `py -3` in place of `python`):
+
+```text
+python -m unittest discover -s tests -p test_elite_runner.py -v
+python tests/run_elite_verification.py --godot <Godot-4.7.2-executable> --cross-fps --import-project --regressions
+godot --headless --path . res://tests/test_elite_reward.tscn
+godot --headless --path . res://tests/test_wallet.tscn
+godot --headless --path . res://tests/test_equipment_loot_perk_balance.tscn
+godot --headless --path . res://tests/test_potion_system.tscn
+godot --headless --path . res://tests/test_issue75_progression_balance.tscn
+godot --headless --path . res://tests/test_perk_system.tscn
+godot --headless --path . res://tests/test_shop.tscn
+godot --headless --path . res://tests/test_potion_shop.tscn
+godot --headless --path . res://tests/test_mage_shop.tscn
+```
+
+Use isolated APPDATA/LOCALAPPDATA/XDG profiles for direct verification as the
+shared runner does; keep logs/commands/counts/exit codes under ignored `.godot/`.
+The local pre-production Reward RED run (`.godot/elite_commit7/red2.log`) recorded
+974 PASS / 630 FAIL, exit 1, with feature assertions rather than parser failures.
+An earlier parser setup error is not RED evidence. The GREEN Reward suite records
+1,706 PASS / 0 FAIL, exit 0 at each of 30/144 FPS, with identical traces. Full
+evidence is emitted by the shared gate and additional direct suites. CI configuration is updated locally;
+no remote CI success is inferred without a push.
+
+The approved 1.5 value is a policy, not an empirically balanced result. Controlled
+tests establish implementation correctness and isolation; full economy playtesting
+and balancing remain Commit 8 work. This commit adds no bonus equipment, rare
+guarantees, potion bonuses, currency, shop, UI, combat tuning or VFX.

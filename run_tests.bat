@@ -21,7 +21,7 @@ echo   Godot: !GODOT_BIN!
 echo ==================================================================
 
 echo.
-echo [Elite] Running all five Elite suites, Selection and Runtime at 30/144 FPS...
+echo [Elite] Running all six Elite suites, Selection, Runtime and Reward at 30/144 FPS...
 where py >nul 2>&1
 if !ERRORLEVEL! EQU 0 (
     py -3 tests\run_elite_verification.py --godot "!GODOT_BIN!" --cross-fps
