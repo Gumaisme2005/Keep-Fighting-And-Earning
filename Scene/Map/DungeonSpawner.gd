@@ -225,11 +225,11 @@ static func spawn_entities(gen: TileMap) -> void:
 				manager.enemies.append(enemy)
 
 				# Apply the pre-planned assignment only after normal floor stats
-				# are initialized. Commit 3 records the selection; Commit 4 applies
-				# the stat multipliers.
+				# and subclass setup are initialized, before RoomManager activation.
 				var elite_assignment := _planned_elite_assignment(gen, i, spawn_index)
 				if not elite_assignment.is_empty():
-					EliteSelection.apply_modifier(enemy, str(elite_assignment.get("modifier", "")))
+					if not EliteSelection.apply_modifier(enemy, str(elite_assignment.get("modifier", ""))):
+						push_warning("Rejected planned Elite assignment in room %d, spawn %d" % [i, spawn_index])
 
 		elif type == gen.RoomType.BOSS:
 			var manager = gen.ROOM_MANAGER.instantiate()

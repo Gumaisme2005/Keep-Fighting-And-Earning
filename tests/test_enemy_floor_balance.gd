@@ -104,6 +104,7 @@ func test_initialized_scenes() -> void:
 		check(BalanceConfig.get_enemy_resource(id).to_dictionary() == resources_before[id], "Authoritative resource unchanged across six floors: " + id)
 
 func test_spawner_and_density() -> void:
+	var observed_modifiers := {"FORTIFIED": 0, "SWIFT": 0}
 	for seed_text in ["FLOOR-INIT", "MIYABI-75-A", "MIYABI-75-B"]:
 		for floor_number in range(1, 7):
 			var gen = dungeon(seed_text, floor_number)
@@ -132,12 +133,38 @@ func test_spawner_and_density() -> void:
 			if seed_text == "FLOOR-INIT":
 				GameManager.current_level = floor_number
 				add_child(gen)
+				# Expected identity comes from the plan, never the spawned Elite state.
+				var elite_plan: Array = gen.planned_elite_assignments.duplicate(true)
 				gen.spawn_entities()
-				for manager in gen.room_managers.values():
-					for e in manager.enemies:
+				for room_index in gen.room_managers:
+					var manager = gen.room_managers[room_index]
+					var assignment: Dictionary = elite_plan[room_index]
+					for spawn_index in range(manager.enemies.size()):
+						var e = manager.enemies[spawn_index]
 						if e is BaseEnemy:
 							var expected: int = HP_TABLE[e.enemy_balance_id][floor_number - 1]
-							check(e.hp == expected and e.max_hp == expected and e.damage == BalanceConfig.get_enemy_resource(e.enemy_balance_id).damage + BONUSES[floor_number - 1], "Real spawner survives all ready stages: " + e.enemy_balance_id)
+							var resource = BalanceConfig.get_enemy_resource(e.enemy_balance_id)
+							var expected_speed: float = resource.speed
+							var planned_modifier := ""
+							if not assignment.is_empty() and int(assignment.spawn_index) == spawn_index:
+								planned_modifier = str(assignment.modifier)
+							var label := "%s floor %d room %d spawn %d %s" % [seed_text, floor_number, room_index, spawn_index, e.enemy_balance_id]
+							match planned_modifier:
+								"FORTIFIED":
+									expected = roundi(float(expected) * 1.4)
+									observed_modifiers[planned_modifier] += 1
+								"SWIFT":
+									expected_speed *= 1.25
+									observed_modifiers[planned_modifier] += 1
+								"": pass
+								_: check(false, "Unsupported planned Elite modifier: " + label)
+							check(e.is_elite == (not planned_modifier.is_empty()) and e.elite_modifier == planned_modifier, "Runtime Elite identity matches plan: " + label)
+							check(is_equal_approx(e.speed, expected_speed), "Planned movement speed: " + label)
+							check(e.hp == expected and e.max_hp == expected and e.damage == resource.damage + BONUSES[floor_number - 1], "Real spawner survives all ready stages: " + label)
+							if e.enemy_balance_id == "armored_orc":
+								check(planned_modifier.is_empty(), "Armored Orc excluded from Elite plan: " + label)
+							if not planned_modifier.is_empty():
+								trace.append(["ELITE-SPAWN", seed_text, floor_number, room_index, spawn_index, e.enemy_balance_id, planned_modifier, expected, expected_speed, e.hp, e.max_hp, e.speed, e.damage])
 						else:
 							var id := "skeleton_king" if floor_number % 3 == 0 else ("necromancer" if floor_number % 2 == 1 else "orc_rider")
 							check(e.hp == RULES.health(BalanceConfig.get_boss_resource(id).hp, floor_number, true), "Boss schedule and initialized HP: " + id)
@@ -161,6 +188,8 @@ func test_spawner_and_density() -> void:
 					check(manager.is_cleared and not manager.is_locked and chests == 2 and portals == 1, "Real boss death animation unlocks room, spawns portal and two boss chests floor %d" % floor_number)
 			gen.free()
 			await get_tree().process_frame
+	check(observed_modifiers.FORTIFIED > 0, "Deterministic spawn fixtures exercise FORTIFIED")
+	check(observed_modifiers.SWIFT > 0, "Deterministic spawn fixtures exercise SWIFT")
 	var scarce = dungeon("SCARCE", 6)
 	var room_index: int = scarce.room_types.find(scarce.RoomType.COMBAT)
 	var one_cell: Vector2i = scarce.planned_enemy_spawns[room_index][0].cell

@@ -7,6 +7,7 @@ class_name BaseEnemy
 
 const BalanceData = preload("res://Scene/BalanceConfig.gd")
 const FloorBalance = preload("res://Scene/Balance/EnemyFloorBalance.gd")
+const EliteModifier = preload("res://Scene/Enemies/EliteEnemyModifier.gd")
 var combat_floor: int = 1
 var armor_piercing: float = 0.0
 
@@ -27,6 +28,8 @@ var max_hp: int = 3
 var is_dead: bool = false
 var is_attacking: bool = false
 var is_active: bool = false
+var is_elite: bool = false
+var elite_modifier: String = ""
 
 # --- THÔNG TIN ĐIỀU HƯỚNG AI & TIẾT KIỆM TÍNH TOÁN RAYCAST ---
 var _ai_tick_timer: float = 0.0
@@ -68,6 +71,30 @@ func _apply_balance_stats() -> void:
 		speed = float(cfg.get("speed", speed))
 		attack_range = float(cfg.get("attack_range", attack_range))
 		drop_chance = float(cfg.get("drop_chance", drop_chance))
+
+## Spawn-only conversion, after the complete subclass _ready() and floor scaling.
+## Validate everything before changing stats or publishing compatibility metadata.
+func apply_elite_modifier(modifier: String) -> bool:
+	if not EliteModifier.is_valid_modifier(modifier):
+		return false
+	if not is_node_ready() or is_queued_for_deletion():
+		return false
+	if is_in_group("boss") or enemy_balance_id == "armored_orc" or scene_file_path == "res://Scene/Enemies/Armored_orc/armored_orc.tscn":
+		return false
+	if is_elite or get_meta("is_elite", false) == true:
+		return false
+	if is_dead or is_active or is_attacking or hp <= 0 or hp != max_hp:
+		return false
+
+	var stats := EliteModifier.get_modified_stats(max_hp, speed, modifier)
+	max_hp = int(stats[EliteModifier.MAX_HP_KEY])
+	hp = max_hp
+	speed = float(stats[EliteModifier.MOVE_SPEED_KEY])
+	is_elite = true
+	elite_modifier = modifier
+	set_meta("is_elite", is_elite)
+	set_meta("elite_modifier", elite_modifier)
+	return true
 
 func _find_player() -> void:
 	player = null

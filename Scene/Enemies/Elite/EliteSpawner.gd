@@ -1,7 +1,7 @@
 class_name EliteSpawner
 extends RefCounted
 
-## Deterministic Elite enemy selection (Commit 3).
+## Deterministic Elite enemy selection and runtime delegation.
 ##
 ## This module owns the *selection* responsibility only:
 ## - floor-based spawn chance,
@@ -9,11 +9,8 @@ extends RefCounted
 ## - a dedicated, dungeon-seed-derived RNG stream,
 ## - deterministic modifier assignment.
 ##
-## It deliberately does not apply combat stat changes. Commit 4 will consume the
-## recorded assignment and apply the FORTIFIED / SWIFT stat multipliers through
-## EliteEnemyModifier. Commit 3 only records the selected spawn and modifier on
-## the instantiated enemy as metadata so the existing spawn pipeline stays
-## unchanged.
+## BaseEnemy owns spawn-time stat application and publishes Elite state only
+## after a successful conversion. Selection never consumes the dungeon RNG.
 
 const EliteModifier = preload("res://Scene/Enemies/EliteEnemyModifier.gd")
 
@@ -29,8 +26,7 @@ const SEED_SALT: String = "elite_v1"
 const ARMORED_ORC_BALANCE_ID: String = "armored_orc"
 const ARMORED_ORC_SCENE_PATH: String = "res://Scene/Enemies/Armored_orc/armored_orc.tscn"
 
-## Metadata keys written by apply_modifier() in Commit 3. Commit 4 can promote
-## these to first-class BaseEnemy fields without changing the selection contract.
+## Compatibility metadata keys published by BaseEnemy after successful conversion.
 const META_IS_ELITE: String = "is_elite"
 const META_ELITE_MODIFIER: String = "elite_modifier"
 
@@ -115,26 +111,16 @@ static func select_elite_for_room(
 	}
 
 
-## Records the elite assignment on an instantiated enemy. Returns false for an
+## Applies the elite assignment on an initialized enemy. Returns false for an
 ## invalid modifier, an ineligible enemy, or an already-elite enemy without any
-## side effects. Commit 3 records metadata only; stat application is Commit 4.
+## side effects. BaseEnemy validates the spawn lifecycle before modifying stats.
 static func apply_modifier(enemy: Node, modifier: String) -> bool:
 	if not is_valid_modifier(modifier):
 		return false
 	if not can_be_elite(enemy):
 		return false
 
-	enemy.set_meta(META_IS_ELITE, true)
-	enemy.set_meta(META_ELITE_MODIFIER, modifier)
-
-	# Bridge for Commit 4: if BaseEnemy gains first-class fields, keep them in
-	# sync without requiring this module to depend on the field existing now.
-	if _has_property(enemy, META_IS_ELITE):
-		enemy.set(META_IS_ELITE, true)
-	if _has_property(enemy, META_ELITE_MODIFIER):
-		enemy.set(META_ELITE_MODIFIER, modifier)
-
-	return true
+	return (enemy as BaseEnemy).apply_elite_modifier(modifier)
 
 
 ## Stable, deterministic seed derivation from the dungeon seed plus floor and
@@ -153,13 +139,6 @@ static func _pick_modifier(elite_rng: RandomNumberGenerator) -> String:
 
 
 static func _is_already_elite(enemy: Node) -> bool:
-	if enemy.get(META_IS_ELITE) == true:
+	if (enemy as BaseEnemy).is_elite:
 		return true
 	return enemy.has_meta(META_IS_ELITE) and enemy.get_meta(META_IS_ELITE) == true
-
-
-static func _has_property(object: Object, property_name: String) -> bool:
-	for property in object.get_property_list():
-		if String(property.name) == property_name:
-			return true
-	return false
