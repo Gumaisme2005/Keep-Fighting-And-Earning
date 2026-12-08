@@ -1,7 +1,7 @@
 class_name EliteEnemyModifier
 extends RefCounted
 
-## Reusable Elite Enemy stat modifier model.
+## Reusable Elite Enemy stat modifiers and coin reward policy.
 ##
 ## Pure, scene-independent logic: no autoloads, spawners, dungeon generator,
 ## UI, or BaseEnemy coupling. Callers pass base stats in and receive modified
@@ -16,6 +16,9 @@ extends RefCounted
 const FORTIFIED: String = "FORTIFIED"
 const SWIFT: String = "SWIFT"
 
+## Applied to the already rounded, floor-scaled normal coin reward.
+const COIN_REWARD_MULTIPLIER: float = 1.5
+
 const HP_MULTIPLIER_KEY: String = "hp_multiplier"
 const SPEED_MULTIPLIER_KEY: String = "speed_multiplier"
 const MAX_HP_KEY: String = "max_hp"
@@ -28,8 +31,8 @@ const INVALID_SPEED: float = -1.0
 
 const _SUPPORTED_MODIFIERS: Array[String] = [FORTIFIED, SWIFT]
 
-# Centralized modifier configuration. Keep this the only place that defines
-# multiplier values; calculations below read from it.
+# Centralized stat configuration. Keep this the only place that defines
+# stat multiplier values; calculations below read from it.
 const _CONFIG: Dictionary = {
 	FORTIFIED: {
 		HP_MULTIPLIER_KEY: 1.4,
@@ -50,6 +53,16 @@ static func get_supported_modifiers() -> PackedStringArray:
 ## Case-sensitive validation. Returns true only for exact "FORTIFIED" / "SWIFT".
 static func is_valid_modifier(modifier: String) -> bool:
 	return _CONFIG.has(modifier)
+
+
+## Invalid/normal identities safely preserve the normal reward.
+static func get_coin_reward_multiplier(modifier: String) -> float:
+	return COIN_REWARD_MULTIPLIER if is_valid_modifier(modifier) else 1.0
+
+
+## Pure calculation; eligibility and once-only death accounting belong to callers.
+static func get_coin_reward(normal_reward: int, modifier: String) -> int:
+	return roundi(float(normal_reward) * get_coin_reward_multiplier(modifier))
 
 
 ## Returns a deep copy of a modifier's configuration, or {} when invalid.

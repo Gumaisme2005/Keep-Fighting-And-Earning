@@ -27,6 +27,7 @@ const MAX_SAVE_FILE_BYTES: int = 2097152 # 2 MB chống DoS / Memory Exhaustion
 const ALLOWED_SEED_CHARS: String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
 const BalanceData = preload("res://Scene/BalanceConfig.gd")
+const EliteRewards = preload("res://Scene/Enemies/EliteEnemyModifier.gd")
 const GUILD_HALL_SCENE: String = "res://Scene/Map/GuildHall/guild_hall.tscn"
 const DUNGEON_SCENE: String = "res://world.tscn"
 const SHOP_CATALOG_PATH: String = "res://Scene/UI/Shop/shop_catalog.gd"
@@ -733,6 +734,13 @@ func spawn_kill_coins(enemy: Node2D, reward_key: String) -> void:
 	rng.seed = hash("%s|coins|%d" % [current_seed, enemies_killed])
 	var summoned: bool = enemy.has_meta("summoned") and enemy.get_meta("summoned") == true
 	var total: int = roll_kill_coin_reward(reward_key, summoned, rng)
+	# Runtime fields are authoritative; compatibility metadata alone earns no bonus.
+	# Keep the normal roll/floor rounding before the pure, once-only Elite policy.
+	if enemy is BaseEnemy and enemy.is_elite and not summoned and not enemy.is_in_group("boss") \
+			and enemy.enemy_balance_id in ["orc", "skeleton", "skeleton_archer", "vampire", "werewolf"] \
+			and enemy.scene_file_path != "res://Scene/Enemies/Armored_orc/armored_orc.tscn" \
+			and reward_key.to_lower() != "armored_orc" and not BalanceData.is_boss_reward(reward_key):
+		total = EliteRewards.get_coin_reward(total, enemy.elite_modifier)
 	if total <= 0:
 		return
 	var max_pieces: int = MAX_BOSS_COIN_PIECES if BalanceData.is_boss_reward(reward_key) else MAX_COIN_PIECES
