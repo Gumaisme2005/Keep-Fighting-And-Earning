@@ -290,7 +290,7 @@ python -m unittest discover -s tests -p test_elite_runner.py -v
 ```
 
 `run_tests.bat` invokes this gate before its existing suites. Set `GODOT_BIN` or
-put Godot on PATH; no machine-specific path is required. The gate runs all four
+put Godot on PATH; no machine-specific path is required. The gate runs all configured
 Elite suites even if one fails. Selection and Runtime run at 30 and 144 FPS with
 mandatory nonempty, matching traces. `--regressions` additionally runs floor
 balance, AI, navigation, attack timing, dungeon units, room acceptance, coins and
@@ -304,3 +304,45 @@ ANSI console colors cannot hide errors. On Windows only, the exact pre-existing
 startup message `ERROR: Failed to read the root certificate store.` is recorded
 as an environmental warning; all other errors and all Linux CI errors fail the
 gate. This exception does not alter any existing CI checks or unrelated runners.
+
+## 12. Commit 6 visual identification
+
+`EliteVisual.gd` is a presentation-only child created by BaseEnemy after a
+successful modifier application. Normal and excluded enemies create no visual.
+It reads the authoritative modifier, builds a small foot ring and a pixel badge,
+and never changes sprite properties, collisions, stats, AI, rewards or RNG.
+
+- FORTIFIED uses an amber shield, highlight and a 2.8-second opacity pulse.
+- SWIFT uses a cyan lightning bolt and a 1.6-second opacity pulse.
+- The ring is behind the sprite; the badge is above it. Placement uses the
+  sprite's actual occupied pixels, scale and offset, reserving headroom across
+  every living animation. Texture bounds and animation headroom are cached;
+  no textures, materials or nodes are created per frame.
+- The component inherits enemy visibility and canvas lighting. It adds no
+  lights, unshaded materials, CanvasLayers or minimap markers. Existing world
+  darkness and minimap discovery remain unchanged. Inactive/hidden enemies stop
+  decorative processing; activation/visibility changes resume it.
+- BaseEnemy stops and hides the decoration on death. Normal death animation,
+  Werewolf windup tint and hitboxes remain owned by the existing enemy scripts.
+  Parenting owns cleanup on deletion and floor transitions.
+
+`test_elite_visual.tscn` is the fifth suite in the shared Elite gate. It verifies
+all five eligible species with both modifiers, exclusions, geometry/animation
+compatibility, global/dungeon RNG isolation, instance isolation and cleanup.
+Cosmetic pulse values are intentionally absent from gameplay traces.
+
+Repeatable graphical preview (uses the real world floor TileSet, atmospheric
+light texture, all 15 normal/Elite instances and the gameplay camera zoom 2.2):
+
+```text
+godot --path . res://tests/elite_visual_preview.tscn
+godot --path . --max-fps 30 res://tests/elite_visual_preview.tscn -- --capture-elite=30
+godot --path . --max-fps 144 res://tests/elite_visual_preview.tscn -- --capture-elite=144
+```
+
+Keys: 1 idle, 2 walk, 3 attack animation, 4 Werewolf windup, H hide/show the gold
+column, D death. Capture mode requires a real rendering display and saves idle,
+walk, attack, windup, hidden and death PNGs under ignored `.godot/elite_commit6/`.
+This controlled preview demonstrates presentation; it is not a full dungeon
+playthrough or a performance benchmark. Headless tests alone do not prove visual
+quality, and preview lighting does not replace manual review across real rooms.

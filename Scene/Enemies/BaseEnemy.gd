@@ -8,6 +8,7 @@ class_name BaseEnemy
 const BalanceData = preload("res://Scene/BalanceConfig.gd")
 const FloorBalance = preload("res://Scene/Balance/EnemyFloorBalance.gd")
 const EliteModifier = preload("res://Scene/Enemies/EliteEnemyModifier.gd")
+const ElitePresentation = preload("res://Scene/Enemies/Elite/EliteVisual.gd")
 var combat_floor: int = 1
 var armor_piercing: float = 0.0
 
@@ -27,9 +28,14 @@ var hp: int = 3
 var max_hp: int = 3
 var is_dead: bool = false
 var is_attacking: bool = false
-var is_active: bool = false
+var is_active: bool = false:
+	set(value):
+		is_active = value
+		if is_instance_valid(_elite_visual):
+			_elite_visual.refresh_animation()
 var is_elite: bool = false
 var elite_modifier: String = ""
+var _elite_visual: Node2D = null
 
 # --- THÔNG TIN ĐIỀU HƯỚNG AI & TIẾT KIỆM TÍNH TOÁN RAYCAST ---
 var _ai_tick_timer: float = 0.0
@@ -94,6 +100,9 @@ func apply_elite_modifier(modifier: String) -> bool:
 	elite_modifier = modifier
 	set_meta("is_elite", is_elite)
 	set_meta("elite_modifier", elite_modifier)
+	_elite_visual = ElitePresentation.new()
+	_elite_visual.name = "EliteVisual"
+	add_child(_elite_visual)
 	return true
 
 func _find_player() -> void:
@@ -157,6 +166,8 @@ func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
+	if is_instance_valid(_elite_visual):
+		_elite_visual.stop()
 	is_attacking = false
 	# Count eligible defeats at death, rather than animation completion order.
 	_drop_potion_loot()

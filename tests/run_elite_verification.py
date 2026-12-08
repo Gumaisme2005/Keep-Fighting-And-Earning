@@ -18,6 +18,7 @@ ELITE = {
     'test_elite_selection': 'ELITE SELECTION RESULTS',
     'test_elite_enemy_red': 'ELITE RED RESULTS',
     'test_elite_enemy_runtime': 'ELITE RUNTIME RESULTS',
+    'test_elite_visual': 'ELITE VISUAL RESULTS',
 }
 REGRESSIONS = {
     'test_enemy_floor_balance': 'ENEMY FLOOR RESULTS',
