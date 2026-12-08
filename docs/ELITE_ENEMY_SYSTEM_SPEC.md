@@ -1,9 +1,9 @@
-# Elite Enemy System — Specification (through Commit 7)
+# Elite Enemy System — Specification (through Commit 8)
 
-Status: **Accepted contract.** Sections 1–10 record the original selection MVP
-and its staged implementation. Sections 11–12 describe verification and visuals.
-Section 13 defines the current approved coin reward contract, superseding the
-historical no-bonus behavior of Commits 1–6.
+Status: **Current Commit 8 contract.** Selection/stat/coin APIs retain the staged
+architecture described below. Commit 8 enables early Elites and silhouette
+outlines. Sections 10-13 contain explicitly historical implementation notes;
+section 14 describes the current polish and verification requirements.
 
 Test entry point:
 
@@ -34,7 +34,8 @@ spawn positions, spawn counts, or the existing Armored Orc.
   `DungeonGenerator.RoomType.COMBAT`.
 - **Boss Room**: a room whose room type equals `DungeonGenerator.RoomType.BOSS`.
 - **Eligible enemy**: an instantiated regular enemy (`BaseEnemy`) that is not in
-  the `boss` group, is not the Armored Orc, and is not already elite.
+  the `boss` group, has one of the five supported species, is neither summoned
+  nor in a tutorial training arena, and is not already elite.
 - **Elite assignment**: a room-level record containing the selected spawn index
   and the selected modifier.
 
@@ -45,16 +46,18 @@ not one roll per enemy:
 
 | Floor | Elite spawn chance |
 |---|---:|
-| 1–2 | 0% |
+| Below 1 | 0% |
+| 1-2 | 5% |
 | 3–4 | 10% |
 | 5–6 | 15% |
-| 7+ | 20% |
+| 7-9 | 20% |
+| 10+ | 25% |
 
 Rules:
 
-1. Floors 1 and 2 never contain elites.
-2. Floors 3 and 4 use 10%, floors 5 and 6 use 15%, and floor 7 and above use
-   20%.
+1. Floors below 1 never select elites. Floors 1-2 have a 5% chance, with no
+   guaranteed spawn or pity; both Elite and zero-Elite seeds exist.
+2. Floors 3-4 use 10%, 5-6 use 15%, 7-9 use 20%, and 10+ use 25%.
 3. The roll happens once per Combat Room. A failed roll means zero elites in
    that room; a successful roll selects at most one eligible enemy.
 4. Elite selection never occurs in Boss Rooms or any non-Combat Room.
@@ -113,7 +116,9 @@ The following are never converted:
   existing armor, rage damage, defences, behaviour, and base stats remain
   unchanged.
 - **Already-elite enemies**.
-- **Non-enemy nodes**.
+- **Summoned enemies**, unsupported species and non-enemy nodes.
+- **Tutorial training arenas**: the arena-local `tutorial_training` group applies
+  to descendants. Tutorial completion never disables real dungeon Elites.
 
 Enemies not selected as elite keep their HP, Max HP, Move Speed, AI behaviour,
 and existing spawn mechanics. `BalanceConfig` values are never modified.
@@ -158,7 +163,7 @@ A `RefCounted` script (class name optional) exposing:
 
 The returned `spawn_index` must be one of the values in
 `eligible_spawn_indices`, and the returned `modifier` must be one of the two
-valid strings. Non-Combat room types, floors 1-2, and empty
+valid strings. Non-Combat room types, floors below 1, and empty
 `eligible_spawn_indices` always return `{}`. The caller is responsible for
 filtering out ineligible spawns before calling this function; in particular,
 `plan_elite_assignments` excludes Armored Orc spawns.
@@ -182,7 +187,8 @@ Schema:
 
 For each Combat Room, the planner builds the list of eligible spawn indices
 from `gen.planned_enemy_spawns[room_index]`. A spawn is eligible when its
-`gen.enemy_scenes[enemy_idx]` is not the Armored Orc scene. That filtered list
+`gen.enemy_scenes[enemy_idx]` matches one of the five canonical regular scenes
+in `EliteEnemyModifier.ELIGIBLE_SCENES`. That filtered list
 is passed to `select_elite_for_room`; if it is empty, the room entry is `{}`.
 
 `DungeonGenerator.generate_dungeon()` must call
@@ -236,7 +242,7 @@ The RED suite `tests/test_elite_enemy_red.gd` covers the following groups:
 
 | Group | Coverage |
 |---|---|
-| A - Spawn eligibility | Floor chance table, floors 1-2 never elite, one room-level roll, Combat-only, Boss-room exclusion, automatic generation wiring. |
+| A - Spawn eligibility | Current floor chance table, invalid floors excluded, early-floor production seeds, one room-level roll, Combat-only, Boss-room exclusion, automatic generation wiring. |
 | B - Elite limit | At most one per room, repeat-safe planning, no duplicate or second modifier, exactly the planned assignment is applied at spawn time. |
 | C — Modifier validation | FORTIFIED and SWIFT accepted, undefined modifiers rejected, no silent mutation. |
 | D — Enemy exclusion | Boss excluded, Armored Orc excluded and unchanged, normal enemies unchanged, balance resources unchanged. |
@@ -274,7 +280,7 @@ invariants and the lifecycle guards still apply.
   planning operation, not a live-entity teardown API. `next_level()` remains the
   supported live floor transition: remove old entities, regenerate, defer spawn.
 - Selection tests use 10,000 fixed room identities **per floor** for floors
-  1, 2, 3, 4, 5, 6, 7 and 12, with seed `ELITE-DISTRIBUTION-V1`. Expected counts
+  -1, 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12 and 20 (expanded in Commit 8), with seed `ELITE-DISTRIBUTION-V1`. Expected counts
   use the independent specification probabilities. Zero-probability tiers must
   select exactly zero; other counts must be within six binomial standard
   deviations, `6 * sqrt(N * p * (1 - p))`. Modifier weights use the same six-sigma
@@ -400,7 +406,9 @@ Its fixed repeated fixtures emit deterministic reward traces at 30/144 FPS.
 The existing runtime room fixture keeps seed/loot seed and normal six coins;
 FORTIFIED and SWIFT change from six to nine coins. Both retain
 `Dwarven Steel Breastplate` and `Phial of the Star Queen`, one kill and one room
-clear. Selection and initialization/floor lifecycle traces must remain unchanged.
+clear. Those were Commit 7 invariants. Commit 8 intentionally changes selection
+traces at floors 1-2 and 10+, and any affected spawn-state trace; normal plans,
+layout/RNG traces and reward arithmetic remain unchanged.
 
 Verification commands (Windows may use `py -3` in place of `python`):
 
@@ -431,3 +439,86 @@ The approved 1.5 value is a policy, not an empirically balanced result. Controll
 tests establish implementation correctness and isolation; full economy playtesting
 and balancing remain Commit 8 work. This commit adds no bonus equipment, rare
 guarantees, potion bonuses, currency, shop, UI, combat tuning or VFX.
+
+## 14. Commit 8 early spawn and visual polish
+
+The probability table in section 3 is current; Commit 7 had 0% on floors 1-2
+and 20% for all floors 7+. `elite_v1`, the single per-room roll, equal modifier
+weights, existing spawn ordering and normal generator RNG remain unchanged.
+Only five canonical species are eligible. The pure modifier model owns the
+species mapping; BaseEnemy owns category/arena checks shared by conversion and
+reward calculation. Dead enemies retain reward eligibility; spawn lifecycle
+checks remain separate. Summoned and tutorial-training enemies cannot convert
+or receive bonus even if their runtime Elite fields are forged.
+
+EliteVisual adds a one-source-pixel silhouette outline at alpha 0.85: amber
+`#E8B94F` for FORTIFIED and cyan `#49C5E8` for SWIFT. Each atlas frame is extracted
+and padded by one pixel, then its alpha mask grows by one pixel; only the outside
+border is drawn. Adjacent atlas regions cannot bleed into it and edge pixels are
+not clipped. Baked outline textures are shared and cached per source texture,
+with no textures/materials/nodes created during animation. Each instance has one
+Sprite2D drawing child under its source AnimatedSprite2D, behind that sprite.
+Source transform/lighting/combat tint are inherited. Frame signals synchronize
+cached textures; the existing active/visible pulse callback synchronizes flips
+and offset/centering. There is no write to the original sprite's material,
+modulate, collision, animation or gameplay properties. Ring/badge/pulse periods
+remain 2.8 seconds and 1.6 seconds. Hidden/inactive effects stop decorative
+`_process`; frame synchronization remains event-driven. Death hides all three
+effects and enemy deletion/floor removal owns cleanup. Cached source frames are
+bounded by the loaded species animations and retained for the process lifetime.
+
+Current deterministic fixtures: `ELITE-ECONOMY-00` has a Floor 1 FORTIFIED
+Werewolf in Combat Room 8; `ELITE-ECONOMY-21` has a SWIFT Skeleton in a three-enemy Combat Room 8;
+`ELITE-ECONOMY-02` has no Floor 1 Elite. These use
+normal production generation with no injected Elite. Runtime application keeps
+HP x1.4 / normal movement x1.25; damage, armor, attack cooldown, pounce windup
+and pounce speed are unchanged. Coin rewards retain section 13 exactly.
+
+Additional repeatable probes (use isolated save profiles as for the shared gate):
+
+```text
+godot --headless --path . res://tests/elite_economy_probe.tscn
+godot --path . --max-fps 60 res://tests/elite_gameplay_probe.tscn
+godot --path . --max-fps 60 res://tests/elite_combat_probe.tscn
+godot --headless --path . --max-fps 30 res://tests/elite_combat_probe.tscn -- --narrow-only
+godot --headless --path . --max-fps 144 res://tests/elite_combat_probe.tscn -- --narrow-only
+godot --path . --max-fps 30 res://tests/elite_visual_preview.tscn -- --capture-elite=30
+godot --path . --max-fps 144 res://tests/elite_visual_preview.tscn -- --capture-elite=144
+```
+
+`elite_economy_probe` compares normal-only, independently reconstructed Commit 7
+selection, and current production selection over 30 fixed seeds at each of
+1,2,3,4,5,6,7,9,10,12,20. It simulates complete-clear Combat Room available
+rewards only, excluding bosses/chests/spending/survival; it is not earned income.
+`elite_gameplay_probe` uses real input, AI and contacts in a real production
+Floor 1 room with starting Pyrois. The harness shortcuts corridor navigation;
+it neither buffs hero stats nor injects/damages the Elite. Its separate descent
+fixture completes the boss through the damage API, then uses real E interaction,
+perk selection and Floor 2 initialization; that fixture is not a claimed bot
+boss victory. `elite_combat_probe` records normal and both modifiers across all
+five species and eight starting heroes using a simple open-arena bot. Wins,
+losses and 15-second censored observations are measurements, not player skill
+or proof of balance. Yugi uses his actual press/release mouse contract.
+
+For the graphical benchmark, first save the historical visual script under the
+ignored evidence directory using read-only Git:
+
+```powershell
+New-Item -ItemType Directory -Force .godot/elite_commit8
+git show 2291457:Scene/Enemies/Elite/EliteVisual.gd | Set-Content -Encoding utf8 .godot/elite_commit8/elite_visual_v7.gd
+godot --path . --max-fps 60 --disable-vsync res://tests/elite_visual_benchmark.tscn -- --benchmark-fps=60
+```
+
+Repeat at 30/144 FPS. The same process compares normal presentation, the exact
+historical component and the current component at 15/150 controlled actors and
+in a production Floor 7 dungeon. AI is frozen to isolate rendering. Report wall
+frame mean/P95, node/static-memory counts, cache growth and hidden processing.
+Warm shared caches are retained in all modes. Capped wall frame times include
+scheduler/render waits; maintaining the cap is not proof of zero GPU overhead,
+and this is not a full AI/gameplay benchmark or a leak proof from one sample.
+
+Evidence belongs in ignored `.godot/elite_commit8/`; no personal executable path,
+player save, screenshot, generated cache or local log belongs in Git. See
+`ELITE_COMMIT8_VERIFICATION.md` for actual outcomes and limitations. Old replay
+outcomes across versions remain unverified: changed Elite selections and pickup
+values/counts may alter playback. Wallet/save/replay formats are unchanged.

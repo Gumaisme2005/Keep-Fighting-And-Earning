@@ -53,7 +53,7 @@ func run() -> void:
 	_test_group_a_floor_7_and_above()
 	_test_group_a_only_combat_rooms()
 	_test_group_a_boss_and_non_combat_rooms_rejected()
-	_test_group_a_floors_1_and_2_never_spawn_elite()
+	_test_group_a_invalid_floors_never_spawn_elite()
 	_test_group_a_generation_wires_planning()
 
 	_test_group_b_one_elite_per_combat_room()
@@ -296,8 +296,8 @@ func _test_group_a_floors_1_and_2() -> void:
 	var module := _require_elite_method("spawn_chance_for_floor")
 	if module == null:
 		return
-	_check(is_equal_approx(float(module.call("spawn_chance_for_floor", 1)), 0.0), "A1: floor 1 elite chance is 0%")
-	_check(is_equal_approx(float(module.call("spawn_chance_for_floor", 2)), 0.0), "A2: floor 2 elite chance is 0%")
+	_check(is_equal_approx(float(module.call("spawn_chance_for_floor", 1)), 0.05), "A1: floor 1 elite chance is 5%")
+	_check(is_equal_approx(float(module.call("spawn_chance_for_floor", 2)), 0.05), "A2: floor 2 elite chance is 5%")
 
 func _test_group_a_floors_3_and_4() -> void:
 	var module := _require_elite_method("spawn_chance_for_floor")
@@ -319,7 +319,7 @@ func _test_group_a_floor_7_and_above() -> void:
 		return
 	_check(is_equal_approx(float(module.call("spawn_chance_for_floor", 7)), 0.20), "A7: floor 7 elite chance is 20%")
 	_check(is_equal_approx(float(module.call("spawn_chance_for_floor", 8)), 0.20), "A8: floor 8 elite chance is 20%")
-	_check(is_equal_approx(float(module.call("spawn_chance_for_floor", 20)), 0.20), "A9: floor 20 elite chance is 20%")
+	_check(is_equal_approx(float(module.call("spawn_chance_for_floor", 20)), 0.25), "A9: floor 20 elite chance is 25%")
 
 func _test_group_a_only_combat_rooms() -> void:
 	if not _require_plan_api():
@@ -364,14 +364,14 @@ func _test_group_a_boss_and_non_combat_rooms_rejected() -> void:
 			is_empty = typed_result.is_empty()
 		_check(is_empty, "A11: %s room never selects an elite" % room_label)
 	var early_combat: Variant = module.call(
-		"select_elite_for_room", int(DUNGEON.RoomType.COMBAT), 1, 3,
+		"select_elite_for_room", int(DUNGEON.RoomType.COMBAT), 0, 3,
 		"ELITE-ROOM-TYPE", eligible_spawn_indices
 	)
 	var early_is_empty := false
 	if early_combat is Dictionary:
 		var typed_early: Dictionary = early_combat
 		early_is_empty = typed_early.is_empty()
-	_check(early_is_empty, "A12: Combat Room on floor 1 never selects an elite")
+	_check(early_is_empty, "A12: Combat Room below floor 1 never selects an elite")
 	var no_eligible: Variant = module.call(
 		"select_elite_for_room", int(DUNGEON.RoomType.COMBAT), 7, 3,
 		"ELITE-ROOM-TYPE", []
@@ -382,12 +382,12 @@ func _test_group_a_boss_and_non_combat_rooms_rejected() -> void:
 		no_eligible_is_empty = typed_none.is_empty()
 	_check(no_eligible_is_empty, "A14: a room with no eligible spawns never selects an elite")
 
-func _test_group_a_floors_1_and_2_never_spawn_elite() -> void:
+func _test_group_a_invalid_floors_never_spawn_elite() -> void:
 	if not _require_plan_api():
 		return
 	var errors: Array[String] = []
 	for seed_text in GRID_SEEDS:
-		for floor_number in [1, 2]:
+		for floor_number in [-1, 0]:
 			var gen := _make_dungeon(seed_text, floor_number, 24)
 			_plan_elite(gen)
 			var assignments: Variant = _assignment_state(gen)
@@ -398,7 +398,7 @@ func _test_group_a_floors_1_and_2_never_spawn_elite() -> void:
 			if elite_count != 0:
 				errors.append("%s f%d: %d elites" % [seed_text, floor_number, elite_count])
 			_free_node(gen)
-	_check(errors.is_empty(), "A13: floors 1-2 never contain an elite", _join_errors(errors))
+	_check(errors.is_empty(), "A13: floors below 1 never contain an elite", _join_errors(errors))
 
 func _test_group_a_generation_wires_planning() -> void:
 	if not _require_plan_api():

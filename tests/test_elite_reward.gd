@@ -110,10 +110,11 @@ func test_species_and_floors() -> void:
 		if row[1] == "orc" and row[2] == "FORTIFIED": print("[TRACE] elite reward example ", row)
 
 func test_exclusions() -> void:
-	for mode in ["normal", "metadata", "false_flag", "invalid", "empty", "lowercase", "summoned", "boss_group", "boss_key", "armored_key", "armored_scene", "unknown", "non_enemy"]:
+	for mode in ["normal", "metadata", "false_flag", "invalid", "empty", "lowercase", "summoned", "boss_group", "boss_key", "armored_key", "armored_scene", "unknown", "non_enemy", "tutorial"]:
 		new_run()
 		var parent := room()
 		var enemy: Node2D
+		if mode == "tutorial": parent.add_to_group("tutorial_training")
 		if mode == "armored_scene":
 			enemy = SUPPORT.ARMORED.instantiate()
 			parent.add_child(enemy)

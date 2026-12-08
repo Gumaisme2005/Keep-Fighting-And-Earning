@@ -31,15 +31,19 @@ const META_IS_ELITE: String = "is_elite"
 const META_ELITE_MODIFIER: String = "elite_modifier"
 
 
-## Returns the agreed floor probability table. Floors 1-2 are always 0%.
+## One roll per eligible room; no guarantee or pity at early floors.
 static func spawn_chance_for_floor(floor_number: int) -> float:
-	if floor_number <= 2:
+	if floor_number < 1:
 		return 0.0
+	if floor_number <= 2:
+		return 0.05
 	if floor_number <= 4:
 		return 0.10
 	if floor_number <= 6:
 		return 0.15
-	return 0.20
+	if floor_number <= 9:
+		return 0.20
+	return 0.25
 
 
 ## Case-sensitive modifier validation delegated to the Commit 2 model.
@@ -54,23 +58,18 @@ static func can_be_elite(enemy: Node) -> bool:
 		return false
 	if not (enemy is BaseEnemy):
 		return false
-	if enemy.is_in_group("boss"):
-		return false
-	if str(enemy.get("enemy_balance_id")) == ARMORED_ORC_BALANCE_ID:
-		return false
-	if enemy.scene_file_path == ARMORED_ORC_SCENE_PATH:
+	if not enemy.has_elite_eligibility():
 		return false
 	if _is_already_elite(enemy):
 		return false
 	return true
 
 
-## True when a planned enemy scene may be converted into an elite. The Armored
-## Orc is the only special variant excluded by the accepted specification.
+## Only the five canonical regular species participate in planned selection.
 static func is_eligible_enemy_scene(scene: PackedScene) -> bool:
 	if scene == null:
 		return false
-	return scene.resource_path != ARMORED_ORC_SCENE_PATH
+	return scene.resource_path in EliteModifier.ELIGIBLE_SCENES.values()
 
 
 ## Pure room-level selection. Exactly one probability roll happens per eligible

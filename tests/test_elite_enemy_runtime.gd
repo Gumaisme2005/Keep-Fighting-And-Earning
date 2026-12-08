@@ -119,7 +119,7 @@ func run() -> void:
 		var unready: BaseEnemy = SCENES[0].instantiate()
 		rejected(unready, modifier, "uninitialized")
 		unready.free()
-		for reason in ["boss", "dead", "zero_hp", "active", "damaged", "attacking", "legacy_elite"]:
+		for reason in ["boss", "dead", "zero_hp", "active", "damaged", "attacking", "legacy_elite", "summoned", "tutorial", "unknown"]:
 			var enemy := spawn_enemy(SCENES[0])
 			match reason:
 				"boss": enemy.add_to_group("boss")
@@ -129,11 +129,21 @@ func run() -> void:
 				"damaged": enemy.hp -= 1
 				"attacking": enemy.is_attacking = true
 				"legacy_elite": enemy.set_meta("is_elite", true)
+				"summoned": enemy.set_meta("summoned", true)
+				"tutorial": enemy.add_to_group("tutorial_training")
+				"unknown": enemy.enemy_balance_id = "unknown"
 			rejected(enemy, modifier, reason)
 			enemy.free()
 		var armored := spawn_enemy(ARMORED)
 		rejected(armored, modifier, "Armored Orc")
 		armored.free()
+		var arena: Node2D = load("res://Scene/Tutorial/training_world.gd").new()
+		add_child(arena)
+		var trainee: BaseEnemy = SCENES[0].instantiate()
+		arena.add_child(trainee)
+		trainee.set_physics_process(false)
+		rejected(trainee, modifier, "Actual tutorial arena ancestor")
+		arena.free()
 		var queued := spawn_enemy(SCENES[0])
 		queued.queue_free()
 		rejected(queued, modifier, "queued for deletion")
@@ -218,7 +228,7 @@ func test_spawn_lifecycle() -> void:
 	var after := spawn_signature(gen)
 	print("[TRACE] elite lifecycle floor5=%s floor6=%s" % [str(before).sha256_text(), str(after).sha256_text()])
 	gen.free()
-	fresh.current_level = 1
+	fresh.current_level = 0
 	fresh.generate_dungeon()
 	var no_elites := true
 	for assignment in fresh.planned_elite_assignments:

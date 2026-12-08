@@ -7,6 +7,7 @@ const SUPPORT = preload("res://tests/test_elite_enemy_runtime.gd")
 const ATMOSPHERE = preload("res://Scene/Map/dungeon_atmosphere.gd")
 var enemies: Array[BaseEnemy] = []
 var _labels: CanvasLayer
+var _ambient: CanvasModulate
 
 func label_at(text: String, pos: Vector2, color: Color = Color.WHITE) -> void:
 	var label := Label.new()
@@ -37,6 +38,7 @@ func _ready() -> void:
 	floor_map.z_index = -1
 	add_child(floor_map)
 	var ambient := CanvasModulate.new()
+	_ambient = ambient
 	ambient.color = Color(0.20, 0.22, 0.28)
 	add_child(ambient)
 	for x in [190, 330, 470]:
@@ -108,7 +110,7 @@ func kill_demo() -> void:
 
 func screenshot(tag: String) -> void:
 	await RenderingServer.frame_post_draw
-	var path := "res://.godot/elite_commit6/" + tag + ".png"
+	var path := "res://.godot/elite_commit8/" + tag + ".png"
 	var error := get_viewport().get_texture().get_image().save_png(path)
 	print("ELITE PREVIEW CAPTURE: %s error=%d" % [path, error])
 	if error != OK:
@@ -119,7 +121,7 @@ func capture(fps_label: String) -> void:
 		printerr("[FAIL] Graphical preview requires a rendering display")
 		get_tree().quit(1)
 		return
-	DirAccess.make_dir_recursive_absolute("res://.godot/elite_commit6")
+	DirAccess.make_dir_recursive_absolute("res://.godot/elite_commit8")
 	await get_tree().create_timer(0.3).timeout
 	await screenshot("elite_preview_" + fps_label + "_idle")
 	play_demo("walk")
@@ -131,6 +133,20 @@ func capture(fps_label: String) -> void:
 	warn_pounce()
 	await get_tree().create_timer(0.07).timeout
 	await screenshot("elite_preview_" + fps_label + "_windup")
+	for enemy in enemies: enemy.take_damage(1)
+	await get_tree().create_timer(0.03).timeout
+	await screenshot("elite_preview_" + fps_label + "_hit_flash")
+	_ambient.color = Color(0.06, 0.07, 0.10)
+	await screenshot("elite_preview_" + fps_label + "_dark")
+	_ambient.color = Color(0.55, 0.57, 0.65)
+	await screenshot("elite_preview_" + fps_label + "_bright")
+	_ambient.color = Color(0.20, 0.22, 0.28)
+	for enemy in enemies: enemy.animated_sprite.flip_h = true
+	await screenshot("elite_preview_" + fps_label + "_flip")
+	var positions: Array = enemies.map(func(enemy): return enemy.position)
+	for index in range(enemies.size()): enemies[index].position.x = 280 + (index % 3) * 20
+	await screenshot("elite_preview_" + fps_label + "_crowded")
+	for index in range(enemies.size()): enemies[index].position = positions[index]
 	toggle_gold()
 	await screenshot("elite_preview_" + fps_label + "_hidden")
 	toggle_gold()

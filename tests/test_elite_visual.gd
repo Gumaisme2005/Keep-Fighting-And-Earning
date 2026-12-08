@@ -64,6 +64,8 @@ func run() -> void:
 				continue
 			var badge = visual.get_node("ModifierBadge")
 			var ring = visual.get_node("GroundRing")
+			var outline := sprite.get_node_or_null("EliteOutline") as Sprite2D
+			check(outline != null, "Commit8 silhouette outline exists")
 			check(badge.shield == (modifier == "FORTIFIED"), "Shape matches authoritative modifier")
 			check(badge.accent == (VISUAL.FORTIFIED_PRIMARY if modifier == "FORTIFIED" else VISUAL.SWIFT_PRIMARY), "Accent matches modifier")
 			check(badge.position.y < sprite.position.y and ring.z_index < sprite.z_index, "Icon above sprite; ring underneath")
@@ -93,6 +95,7 @@ func run() -> void:
 			check(visual.is_processing(), "Visibility resumes animation")
 			enemy.is_active = false
 			check(not visual.is_processing(), "Deactivation pauses effects")
+			if outline != null: verify_outline(enemy, visual, outline)
 			var visual_position := visual.global_position
 			enemy.position += Vector2(42, 17)
 			check(visual.global_position == visual_position + Vector2(42, 17), "Visual follows enemy movement")
@@ -128,6 +131,7 @@ func run() -> void:
 	first.free()
 	second.free()
 	await test_floor_cleanup()
+	verify_atlas_padding()
 	OS.remove_logger(errors)
 	for message in errors.messages:
 		printerr("[RUNTIME] ", message)
@@ -145,6 +149,49 @@ func make_dungeon() -> TileMap:
 	gen.current_level = 5
 	gen.generate_dungeon()
 	return gen
+
+func verify_outline(enemy: BaseEnemy, visual: Node2D, outline: Sprite2D) -> void:
+	var sprite := enemy.animated_sprite
+	var original: Array = [sprite.animation, sprite.frame, sprite.flip_h, sprite.flip_v, sprite.offset, sprite.scale, sprite.centered]
+	var cached: int = VISUAL._outline_frames.size()
+	check(outline.self_modulate == Color(VISUAL.FORTIFIED_PRIMARY if enemy.elite_modifier == "FORTIFIED" else VISUAL.SWIFT_PRIMARY, 0.85), "Outline approved palette and opacity")
+	for animation in sprite.sprite_frames.get_animation_names():
+		sprite.animation = animation
+		for frame in range(sprite.sprite_frames.get_frame_count(animation)):
+			sprite.frame = frame
+			var source := sprite.sprite_frames.get_frame_texture(animation, frame)
+			check(outline.texture == VISUAL._outline_frames[source] and outline.texture.get_size() == source.get_size() + Vector2(2, 2), "Cached padded outline synchronizes every animation frame")
+	for flip in [false, true]:
+		sprite.flip_h = flip
+		sprite.flip_v = flip
+		sprite.offset = Vector2(3, -2)
+		sprite.scale = Vector2(1.3, 0.8)
+		sprite.centered = flip
+		visual._sync_outline()
+		check(outline.flip_h == flip and outline.flip_v == flip and outline.global_transform == sprite.global_transform and outline.offset == sprite.offset - (Vector2.ZERO if flip else Vector2.ONE), "Flip/scale/offset/centered transform matches source")
+	check(VISUAL._outline_frames.size() == cached, "Animation/transform changes allocate no new resources")
+	sprite.animation = original[0]
+	sprite.frame = original[1]
+	sprite.flip_h = original[2]
+	sprite.flip_v = original[3]
+	sprite.offset = original[4]
+	sprite.scale = original[5]
+	sprite.centered = original[6]
+	visual._sync_outline()
+
+func verify_atlas_padding() -> void:
+	var pixels := Image.create(6, 4, false, Image.FORMAT_RGBA8)
+	pixels.set_pixel(0, 0, Color.WHITE) # Touch the atlas edge: needs outer padding.
+	for y in range(4):
+		for x in range(3, 6): pixels.set_pixel(x, y, Color.WHITE) # Unrelated adjacent frame.
+	var atlas := AtlasTexture.new()
+	atlas.atlas = ImageTexture.create_from_image(pixels)
+	atlas.region = Rect2(0, 0, 3, 4)
+	VISUAL._cache_outline(atlas)
+	var border: Image = VISUAL._outline_frames[atlas].get_image()
+	check(border.get_size() == Vector2i(5, 6), "Atlas outline has outside padding")
+	check(border.get_pixel(0, 1).a > 0 and border.get_pixel(1, 0).a > 0, "Edge silhouette is not clipped")
+	check(border.get_pixel(1, 1).a == 0 and border.get_pixel(4, 3).a == 0, "Outline excludes sprite interior and adjacent atlas pixels")
 
 func test_floor_cleanup() -> void:
 	var gen := make_dungeon()

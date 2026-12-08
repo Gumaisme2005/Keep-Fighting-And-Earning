@@ -52,13 +52,14 @@ func run() -> void:
 		return
 
 	_test_a_floor_chance_table()
+	_test_commit8_boundaries()
 	_test_selection_distribution()
 	_test_a_planning_only_combat_rooms()
-	_test_a_floors_1_and_2_have_no_elite()
+	_test_a_early_floor_generation()
 
 	_test_b_combat_room_can_select()
 	_test_b_non_combat_rooms_rejected()
-	_test_b_early_floors_rejected()
+	_test_b_invalid_floors_rejected()
 	_test_b_empty_room_rejected()
 
 	_test_c_one_elite_per_room()
@@ -96,7 +97,7 @@ func _finish() -> void:
 ## binomial bands are deliberately conservative; no global RNG or random seeds.
 func _test_selection_distribution() -> void:
 	const SAMPLES := 10000
-	for floor_number in [1, 2, 3, 4, 5, 6, 7, 12]:
+	for floor_number in [-1, 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 20]:
 		var eligible: Array = [2, 5, 9]
 		var selected := 0
 		var fortified := 0
@@ -118,7 +119,7 @@ func _test_selection_distribution() -> void:
 			swift += int(modifier == SWIFT)
 			digest.update(("%d:%d:%s;" % [room_index, int(result.get("spawn_index", -1)), modifier]).to_utf8_buffer())
 		# Independent contract values, not spawn_chance_for_floor().
-		var probability := 0.0 if floor_number <= 2 else (0.10 if floor_number <= 4 else (0.15 if floor_number <= 6 else 0.20))
+		var probability := 0.0 if floor_number < 1 else (0.05 if floor_number <= 2 else (0.10 if floor_number <= 4 else (0.15 if floor_number <= 6 else (0.20 if floor_number <= 9 else 0.25))))
 		var count_tolerance := 6.0 * sqrt(SAMPLES * probability * (1.0 - probability))
 		_check(absf(selected - SAMPLES * probability) <= count_tolerance, "Distribution floor %d matches probability" % floor_number)
 		_check(valid, "Distribution floor %d only assigns eligible indices and supported modifiers" % floor_number)
@@ -294,9 +295,18 @@ func _spawn_orc(floor_number: int) -> Node:
 
 func _test_a_floor_chance_table() -> void:
 	_check(
-		is_equal_approx(_chance(1), 0.0) and is_equal_approx(_chance(2), 0.0),
-		"A1: floors 1-2 have a 0% elite chance"
+		is_equal_approx(_chance(1), 0.05) and is_equal_approx(_chance(2), 0.05),
+		"A1: floors 1-2 have a 5% elite chance"
 	)
+
+
+func _test_commit8_boundaries() -> void:
+	for pair in [[-10, 0.0], [0, 0.0], [1, 0.05], [2, 0.05], [3, 0.10], [4, 0.10], [5, 0.15], [6, 0.15], [7, 0.20], [9, 0.20], [10, 0.25], [12, 0.25], [20, 0.25], [100, 0.25]]:
+		_check(is_equal_approx(_chance(pair[0]), pair[1]), "Commit8 probability boundary %d" % pair[0])
+	for floor_number in [1, 2]:
+		var hits := 0
+		for index in range(1000): hits += int(not _select(_combat_type(), floor_number, index, "EARLY-ELITE", [0]).is_empty())
+		_check(hits > 0 and hits < 1000, "Early floor can select Elite without guaranteeing one")
 	_check(
 		is_equal_approx(_chance(3), 0.10) and is_equal_approx(_chance(4), 0.10),
 		"A2: floors 3-4 have a 10% elite chance"
@@ -308,8 +318,8 @@ func _test_a_floor_chance_table() -> void:
 	_check(
 		is_equal_approx(_chance(7), 0.20)
 			and is_equal_approx(_chance(8), 0.20)
-			and is_equal_approx(_chance(20), 0.20),
-		"A4: floors 7+ have a 20% elite chance"
+			and is_equal_approx(_chance(20), 0.25),
+		"A4: floors 7-9 have 20%, floor 10+ has 25%"
 	)
 
 
@@ -327,16 +337,17 @@ func _test_a_planning_only_combat_rooms() -> void:
 	_check(errors.is_empty(), "A5: planning only targets Combat Rooms with a valid schema", _join_errors(errors))
 
 
-func _test_a_floors_1_and_2_have_no_elite() -> void:
-	var errors: Array[String] = []
-	for seed_text in GRID_SEEDS:
-		for floor_number in [1, 2]:
-			var gen := _make_dungeon(seed_text, floor_number, 24)
-			_plan(gen)
-			if _count_elite_assignments(gen) != 0:
-				errors.append("%s f%d: %d elites" % [seed_text, floor_number, _count_elite_assignments(gen)])
-			_free_node(gen)
-	_check(errors.is_empty(), "A6: floors 1-2 never produce an elite", _join_errors(errors))
+func _test_a_early_floor_generation() -> void:
+	for floor_number in [1, 2]:
+		var found := false
+		var found_empty := false
+		for index in range(16):
+			var gen := _make_dungeon("EARLY-ELITE-%d" % index, floor_number, 16)
+			_check(_validate_assignments(gen, gen.planned_elite_assignments).is_empty(), "Early production plan remains valid")
+			found = found or _count_elite_assignments(gen) > 0
+			found_empty = found_empty or _count_elite_assignments(gen) == 0
+			gen.free()
+		_check(found and found_empty, "Production early floor has Elite and zero-Elite seeds")
 
 
 # --- GROUP B - ROOM ELIGIBILITY ---
@@ -368,14 +379,14 @@ func _test_b_non_combat_rooms_rejected() -> void:
 	_check(errors.is_empty(), "B2: START/TREASURE/BOSS rooms never select an elite", _join_errors(errors))
 
 
-func _test_b_early_floors_rejected() -> void:
+func _test_b_invalid_floors_rejected() -> void:
 	var errors: Array[String] = []
-	for floor_number in [1, 2]:
+	for floor_number in [-10, -1, 0]:
 		for room_index in range(100):
 			var result := _select(_combat_type(), floor_number, room_index, "ELITE-EARLY", [0])
 			if not result.is_empty():
 				errors.append("floor %d index %d selected" % [floor_number, room_index])
-	_check(errors.is_empty(), "B3: Combat Rooms on floors 1-2 never select an elite", _join_errors(errors))
+	_check(errors.is_empty(), "B3: Combat Rooms on floors below 1 never select an elite", _join_errors(errors))
 
 
 func _test_b_empty_room_rejected() -> void:

@@ -78,6 +78,18 @@ func _apply_balance_stats() -> void:
 		attack_range = float(cfg.get("attack_range", attack_range))
 		drop_chance = float(cfg.get("drop_chance", drop_chance))
 
+## Category/arena eligibility shared by conversion and rewards, including at death.
+func has_elite_eligibility() -> bool:
+	if not EliteModifier.is_eligible_species(enemy_balance_id, scene_file_path) or is_in_group("boss") or get_meta("summoned", false) == true:
+		return false
+	# Arena-local exclusion: completing a tutorial never disables real dungeon Elites.
+	var ancestor: Node = self
+	while ancestor != null:
+		if ancestor.is_in_group("tutorial_training"):
+			return false
+		ancestor = ancestor.get_parent()
+	return true
+
 ## Spawn-only conversion, after the complete subclass _ready() and floor scaling.
 ## Validate everything before changing stats or publishing compatibility metadata.
 func apply_elite_modifier(modifier: String) -> bool:
@@ -85,7 +97,7 @@ func apply_elite_modifier(modifier: String) -> bool:
 		return false
 	if not is_node_ready() or is_queued_for_deletion():
 		return false
-	if is_in_group("boss") or enemy_balance_id == "armored_orc" or scene_file_path == "res://Scene/Enemies/Armored_orc/armored_orc.tscn":
+	if not has_elite_eligibility():
 		return false
 	if is_elite or get_meta("is_elite", false) == true:
 		return false
