@@ -26,9 +26,9 @@ The White Council has summoned four champions to form the Fellowship Vanguard, g
 
 # ------------------------------------------------------------------------------
 # 1. CHAMPION ROSTER & COMBAT BALANCE (.tres RESOURCES)
-# Order in CharacterSelect: 0 = Miya, 1 = Olaf, 2 = Pyrois, 3 = Charlotte, 4 = Yugi, 5 = Doraemon, 6 = Miyabi, 7 = Lương Thơ
+# Order in CharacterSelect: 0 = Miya, 1 = Olaf, 2 = Pyrois, 3 = Charlotte, 4 = Yugi, 5 = Doraemon, 6 = Miyabi, 7 = Lương Thơ, 8 = Ada Wong
 # ------------------------------------------------------------------------------
-const HERO_ORDER: Array[String] = ["miya", "olaf", "pyrois", "charlotte", "yugi", "doraemon", "miyabi", "luong_tho"]
+const HERO_ORDER: Array[String] = ["miya", "olaf", "pyrois", "charlotte", "yugi", "doraemon", "miyabi", "luong_tho", "ada_wong"]
 
 static var HERO_RESOURCES: Dictionary = {
 	"miya": preload("res://Scene/Balance/Heroes/miya.tres"),
@@ -39,6 +39,7 @@ static var HERO_RESOURCES: Dictionary = {
 	"doraemon": preload("res://Scene/Balance/Heroes/doraemon.tres"),
 	"miyabi": preload("res://Scene/Balance/Heroes/miyabi.tres"),
 	"luong_tho": preload("res://Scene/Balance/Heroes/luong_tho.tres"),
+	"ada_wong": preload("res://Scene/Balance/Heroes/ada_wong.tres"),
 }
 
 static var HERO_STATS: Dictionary = _build_hero_stats()
@@ -142,6 +143,18 @@ static func _build_hero_stats() -> Dictionary:
 			"lore": "A duelist wielding twin tonfa-gunblades - hammer heads, gear boxes and long barrels. She keeps them on her back until the fight starts. Left Click: 3-step combo Stab -> Twin Swing -> Ground Smash (2x + daze).",
 			"skill_q": "White Moon — Key Q: Transform into the white-haired form for 12s: immune to damage for the first 2.5s, then 30% damage reduction for 9.5s, +1 damage on every hit, 25% faster attacks, 20% faster movement, piercing rounds. Cooldown: 24s (max 30% CDR).",
 			"skill_rmb": "Twin Barrels — Right Click: Fire both barrels along the aim, 2 rounds (hold to keep firing). Cooldown: 0.8s."
+		},
+		"ada_wong": {
+			"index": 8, "id": "ada_wong", "name": "Ada Wong", "role": "Crimson Espionage Agent",
+			"weapon": "Blacktail Silenced Pistol & Martial Arts", "skill_icon": "skill_aim",
+			"hp": 4, "armor": 2, "damage": 1, "speed": 168.0, "attack_cooldown": 0.4, "skill_cooldown": 22.0,
+			"fan_kick_cooldown": 5.0, "fan_kick_radius": 52.0, "fan_kick_mult": 2, "fan_kick_daze": 0.5,
+			"fan_kick_knockback": 24.0, "takedown_range": 110.0, "takedown_boss_hp_ratio": 0.2,
+			"takedown_boss_max_damage": 30, "takedown_execute_threshold": 0.35, "takedown_non_execute_mult": 3,
+			"bullet_speed": 380.0, "bullet_range": 240.0,
+			"lore": "An enigmatic espionage agent clad in her signature RE4 crimson dress. Left Click fires precision silenced pistol rounds; Right Click executes a 180-degree Fan Kick that knocks back and dazes nearby foes; Q vaults onto a target for a Hurricanrana Neck-Clamp Takedown.",
+			"skill_q": "Crimson Neck-Clamp Takedown — Key Q: Vault onto a targeted foe in range. Executes regular enemies at or below 35% HP (otherwise deals 3x basic damage), or deals 20% max HP to Bosses (max 30 dmg). Cooldown: 22s (max 30% CDR).",
+			"skill_rmb": "180-Degree Fan Kick — Right Click: Spin 180 degrees in a crimson crescent sweep dealing 2x damage, knocking enemies back, and dazing them for 0.5s. Cooldown: 5.0s."
 		}
 	}
 	for hid in HERO_RESOURCES:

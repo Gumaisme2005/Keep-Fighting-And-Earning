@@ -16,6 +16,7 @@ const SWORDSMAN_PORTRAIT: Texture2D = preload("res://Assets/UI/Button&Character/
 	preload("res://Scene/Character/Doraemon/doraemon.tscn"),
 	preload("res://Scene/Character/Miyabi/miyabi.tscn"),
 	preload("res://Scene/Character/LuongTho/luong_tho.tscn"),
+	preload("res://Scene/Character/AdaWong/ada_wong.tscn"),
 ]
 @export_file("*.tscn") var game_world_path: String = "res://world.tscn"
 
@@ -64,6 +65,7 @@ func _ready() -> void:
 	_add_doraemon_portrait()
 	_add_miyabi_portrait()
 	_add_luong_tho_portrait()
+	_add_ada_wong_portrait()
 
 	var idx_counter: int = 0
 	for child in object_container.get_children():
@@ -114,6 +116,15 @@ func _ready() -> void:
 	_select_deselect_highlight()
 	_update_buttons()
 	_update_hero_info_display()
+
+func _add_ada_wong_portrait() -> void:
+	var portrait := TextureRect.new()
+	portrait.name = "TextureRect9"
+	portrait.texture = preload("res://Scene/Character/AdaWong/AdaSprites.gd").texture("ada_portrait.png")
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	object_container.add_child(portrait)
+	object_container.move_child(portrait, object_container.get_child_count() - 2)
 
 func _add_luong_tho_portrait() -> void:
 	var portrait := TextureRect.new()

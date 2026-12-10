@@ -1,0 +1,29 @@
+Soundtrack Assets License & Attribution (CC0 1.0 Public Domain)
+
+All newly added soundtrack files below are sourced from OpenGameArt.org under
+CC0 (Public Domain Dedication) and converted to 22050 Hz 16-bit mono WAV:
+
+- bgm_hall.wav ("Medieval: The Old Tower Inn")
+  Creator: RandomMind
+  License: CC0
+  Source: https://opengameart.org/content/medieval-the-old-tower-inn
+
+- bgm_town.wav ("Town Theme RPG")
+  Creator: cynicmusic
+  License: CC0
+  Source: https://opengameart.org/content/town-theme-rpg
+
+- bgm_dungeon_deep.wav ("Fantasy: Rising Moon")
+  Creator: RandomMind
+  License: CC0
+  Source: https://opengameart.org/content/fantasy-rising-moon
+
+- bgm_combat.wav ("Battle Theme A")
+  Creator: cynicmusic
+  License: CC0
+  Source: https://opengameart.org/content/battle-theme-a
+
+- bgm_boss_epic.wav ("Boss Battle (loop)")
+  Creator: Pro Sensory
+  License: CC0
+  Source: https://opengameart.org/content/boss-battle-loop

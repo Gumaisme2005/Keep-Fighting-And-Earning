@@ -22,8 +22,8 @@ const PAUSE_MENU: PackedScene = preload("res://Menu/pause menu/pause_menu.tscn")
 const GAME_OVER_MENU: PackedScene = preload("res://Menu/game over menu/game_over_menu.tscn")
 const SELECT_SCRIPT := preload("res://Scene/Map/GuildHall/hall_select.gd")
 const CAMERA_MARGIN := 8.0
-## Nhạc nền của sảnh: dùng lại nhạc menu (bản nhạc trung cổ "Medieval Traveler's Journey" đã bỏ vì bản quyền).
-const HALL_BGM := "menu"
+## Nhạc nền ấm cúng của sảnh ("Medieval: The Old Tower Inn", CC0 - xem Assets/Audio/CREDITS_soundtrack.txt).
+const HALL_BGM := "hall"
 
 const TUTORIAL_HOST = preload("res://Scene/Tutorial/guild_tutorial_host.gd")
 var tutorial_feature_enabled: bool = false
@@ -31,6 +31,7 @@ var tutorial_host: Node
 var hero: Node2D = null
 
 func _ready() -> void:
+	_ensure_ada_wong_statue()
 	var tutorial_gm := get_node_or_null("/root/GameManager")
 	if tutorial_gm != null and tutorial_gm.hall_tutorial_visit > 0 and tutorial_gm.hall_tutorial_visit == tutorial_gm.hall_select_session:
 		tutorial_feature_enabled = true
@@ -254,3 +255,34 @@ func _attach_tutorial_host() -> void:
 	tutorial_host.name = "GuildTutorialHost"
 	add_child(tutorial_host)
 	tutorial_host.configure(self, hero, GameManager.selected_character_index)
+
+func _ensure_ada_wong_statue() -> void:
+	var props := get_node_or_null("Props")
+	if props == null or props.get_node_or_null("HeroAdaWong") != null:
+		return
+	var AdaSprites = preload("res://Scene/Character/AdaWong/AdaSprites.gd")
+	var statue := AnimatedSprite2D.new()
+	statue.name = "HeroAdaWong"
+	statue.add_to_group("hall_hero")
+	statue.position = Vector2(236, 96)
+	statue.scale = Vector2.ONE * AdaSprites.SCALE
+	statue.sprite_frames = AdaSprites.character_frames()
+	statue.animation = &"idle"
+	statue.autoplay = "idle"
+	statue.centered = false
+	statue.offset = -AdaSprites.PIVOT
+	statue.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	statue.set_meta("hero_index", 8)
+	statue.set_meta("anchor", AdaSprites.PIVOT)
+	var body := StaticBody2D.new()
+	body.name = "Body"
+	var shape_node := CollisionShape2D.new()
+	shape_node.name = "Shape"
+	shape_node.position = Vector2(0, -3.75 / AdaSprites.SCALE)
+	var rect_shape := RectangleShape2D.new()
+	rect_shape.size = Vector2(12.0 / AdaSprites.SCALE, 7.5 / AdaSprites.SCALE)
+	shape_node.shape = rect_shape
+	body.add_child(shape_node)
+	statue.add_child(body)
+	props.add_child(statue)
+	statue.play("idle")

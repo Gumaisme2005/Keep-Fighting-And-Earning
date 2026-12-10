@@ -225,7 +225,7 @@ func _process(delta: float) -> void:
 		var hero: CharacterBody2D = context.hero
 		var skill: float = hero.q_cd_remaining
 		if host.hero_index == 5: skill = hero.friend_cd
-		if host.hero_index == 6 or host.hero_index == 7: skill = hero.q_cd
+		if host.hero_index == 6 or host.hero_index == 7 or host.hero_index == 8: skill = hero.q_cd
 		status.text = "HP %d / %d    ARMOR %d / %d\nDMG %d  /  Q cooldown %.1fs\nPotions %d  /  Cooldown %.1fs" % [hero.hp, hero.max_hp, hero.current_armor, hero.max_armor, hero.get_total_damage(), skill, hero.inventory.get_potion_count(), hero.potion_cooldown_remaining]
 		if _inventory_dirty: _refresh_inventory()
 	_feedback_left = maxf(0.0, _feedback_left - delta)

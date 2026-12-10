@@ -1,11 +1,17 @@
 extends Node
 
 signal mute_changed(is_muted: bool)
+signal volume_changed(bgm_linear: float, sfx_linear: float)
 
 const TRACK_PATHS: Dictionary = {
 	"menu": "res://Assets/Audio/bgm_menu.wav",
+	"hall": "res://Assets/Audio/bgm_hall.wav",
+	"town": "res://Assets/Audio/bgm_town.wav",
 	"dungeon": "res://Assets/Audio/bgm_dungeon.wav",
-	"boss": "res://Assets/Audio/bgm_boss.wav"
+	"dungeon_deep": "res://Assets/Audio/bgm_dungeon_deep.wav",
+	"combat": "res://Assets/Audio/bgm_combat.wav",
+	"boss": "res://Assets/Audio/bgm_boss.wav",
+	"boss_epic": "res://Assets/Audio/bgm_boss_epic.wav"
 }
 
 const SFX_PATHS: Dictionary = {
@@ -22,6 +28,7 @@ const SFX_PATHS: Dictionary = {
 const YUGI_AUDIO_DIR := "res://Assets/Audio/Yugi/"
 const MIYABI_AUDIO_DIR := "res://Assets/Audio/Miyabi/"
 const LUONG_THO_AUDIO_DIR := "res://Assets/Audio/LuongTho/"
+const ADA_WONG_AUDIO_DIR := "res://Assets/Audio/AdaWong/"
 const HERO_SFX_PATHS: Dictionary = {
 	"yugi_summon": [YUGI_AUDIO_DIR + "yugi_summon.wav"],
 	"yugi_slash": [YUGI_AUDIO_DIR + "yugi_slash.wav"],
@@ -57,6 +64,11 @@ const HERO_SFX_PATHS: Dictionary = {
 	"lt_revert": [LUONG_THO_AUDIO_DIR + "lt_revert.wav"],
 	"lt_block": [LUONG_THO_AUDIO_DIR + "lt_block.wav"],
 	"lt_draw": [LUONG_THO_AUDIO_DIR + "lt_draw.wav"],
+	"ada_shot": [ADA_WONG_AUDIO_DIR + "ada_shot.wav"],
+	"ada_fan_kick": [ADA_WONG_AUDIO_DIR + "ada_fan_kick.wav"],
+	"ada_takedown_leap": [ADA_WONG_AUDIO_DIR + "ada_takedown_leap.wav"],
+	"ada_takedown_snap": [ADA_WONG_AUDIO_DIR + "ada_takedown_snap.wav"],
+	"ada_takedown_boss": [ADA_WONG_AUDIO_DIR + "ada_takedown_boss.wav"],
 }
 ## Lời thoại: phát trên một kênh riêng, câu mới thay câu đang nói (không chồng tiếng).
 const VOICE_PATHS: Dictionary = {
@@ -93,6 +105,8 @@ var played_log: Array[String] = []
 
 var current_bgm_key: String = ""
 var is_muted: bool = false
+var bgm_volume_linear: float = 0.5
+var sfx_volume_linear: float = 0.7
 var bgm_volume_db: float = -6.0
 var sfx_volume_db: float = -3.0
 
@@ -193,6 +207,18 @@ func play_bgm(track_key: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		bgm_player.play()
 
+func play_dungeon_bgm(level: int = 1) -> void:
+	if level > 1 and level % 2 == 0 and bgm_streams.has("dungeon_deep"):
+		play_bgm("dungeon_deep")
+	else:
+		play_bgm("dungeon")
+
+func play_boss_bgm(level: int = 1) -> void:
+	if level >= 3 and bgm_streams.has("boss_epic"):
+		play_bgm("boss_epic")
+	else:
+		play_bgm("boss")
+
 func stop_bgm() -> void:
 	current_bgm_key = ""
 	if bgm_player != null:
@@ -262,4 +288,20 @@ func toggle_mute() -> bool:
 			bgm_player.play()
 	mute_changed.emit(is_muted)
 	return is_muted
+
+func set_bgm_volume_linear(value: float) -> void:
+	bgm_volume_linear = clampf(value, 0.0, 1.0)
+	bgm_volume_db = -80.0 if bgm_volume_linear <= 0.001 else linear_to_db(bgm_volume_linear)
+	if bgm_player != null:
+		bgm_player.volume_db = -80.0 if is_muted else bgm_volume_db
+	volume_changed.emit(bgm_volume_linear, sfx_volume_linear)
+
+func set_sfx_volume_linear(value: float) -> void:
+	sfx_volume_linear = clampf(value, 0.0, 1.0)
+	sfx_volume_db = -80.0 if sfx_volume_linear <= 0.001 else linear_to_db(sfx_volume_linear)
+	for p in sfx_players:
+		p.volume_db = sfx_volume_db
+	if voice_player != null:
+		voice_player.volume_db = sfx_volume_db
+	volume_changed.emit(bgm_volume_linear, sfx_volume_linear)
 

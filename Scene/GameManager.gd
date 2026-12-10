@@ -59,6 +59,7 @@ const CHARACTER_SCENES: Array[PackedScene] = [
 	preload("res://Scene/Character/Doraemon/doraemon.tscn"),
 	preload("res://Scene/Character/Miyabi/miyabi.tscn"),
 	preload("res://Scene/Character/LuongTho/luong_tho.tscn"),
+	preload("res://Scene/Character/AdaWong/ada_wong.tscn"),
 ]
 
 var WORLD_LORE: Dictionary = BalanceData.WORLD_LORE

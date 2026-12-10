@@ -1,8 +1,8 @@
 extends RefCounted
 const Steps = preload("res://Scene/Tutorial/tutorial_steps.gd")
 const TITLES := ["Find your footing", "Strike the training dummy", "Unleash your skill", "Collect practice armor", "Equip your armor", "Armor, health and recovery", "Drink a healing potion", "Enter the dungeon"]
-const SKILLS := ["Orthanc Fire", "Durin's Wrath", "Sovereign Rush", "Triple Flurry", "Special Summon", "Friends", "Frost Bloom", "White Moon"]
-const EFFECTS := ["Aim the explosive at the dummy.", "Activate the damage buff.", "Charge through the dummy.", "Stand beside the dummy for three slashes.", "Aim at the dummy; any of the five summons counts.", "Aim at the dummy and call a friend. A fresh lesson starts on Air Cannon.", "Aim the ice spikes through the dummy.", "Transform into the white-haired form."]
+const SKILLS := ["Orthanc Fire", "Durin's Wrath", "Sovereign Rush", "Triple Flurry", "Special Summon", "Friends", "Frost Bloom", "White Moon", "Crimson Takedown"]
+const EFFECTS := ["Aim the explosive at the dummy.", "Activate the damage buff.", "Charge through the dummy.", "Stand beside the dummy for three slashes.", "Aim at the dummy; any of the five summons counts.", "Aim at the dummy and call a friend. A fresh lesson starts on Air Cannon.", "Aim the ice spikes through the dummy.", "Transform into the white-haired form.", "Aim at the dummy within range to vault and slam."]
 
 static func binding(action: StringName) -> String:
 	var names: Array[String] = []

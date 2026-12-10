@@ -103,7 +103,7 @@ func _ready() -> void:
 	GameManager.set_character_by_index(7)
 	var info: Dictionary = GameManager.get_selected_character_info()
 	_check(info.get("id") == "luong_tho" and info.get("name") == "Lương Thơ"
-		and GameManager.CHARACTER_SCENES.size() == 8 and GameManager.CHARACTER_INFO.size() == 8,
+		and GameManager.CHARACTER_SCENES.size() >= 8 and GameManager.CHARACTER_INFO.size() == GameManager.CHARACTER_SCENES.size(),
 		"LT-01: Lương Thơ is the 8th hero (index 7) in roster, scenes and balance data")
 	GameManager.current_seed = "ALOALO1234"
 	GameManager.current_level = 1
