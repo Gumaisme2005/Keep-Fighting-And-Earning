@@ -3,6 +3,9 @@ extends Control
 const UITheme = preload("res://Scene/UI/UITheme.gd")
 
 var info_label: Label = null
+var mute_btn: Button = null
+var bgm_slider: HSlider = null
+var sfx_slider: HSlider = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -81,6 +84,68 @@ func _build_extra_pause_controls() -> void:
 	)
 	vbox.add_child(menu_btn)
 
+	# Compact Audio Controls (Mute + BGM / SFX volume sliders)
+	var audio_panel := PanelContainer.new()
+	audio_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COLOR_BG_PANEL, UITheme.COLOR_GOLD_BORDER_MUTED, 1, 4, 12, 8))
+	vbox.add_child(audio_panel)
+
+	var audio_vbox := VBoxContainer.new()
+	audio_vbox.add_theme_constant_override("separation", 6)
+	audio_panel.add_child(audio_vbox)
+
+	var am = get_node_or_null("/root/AudioManager")
+	var muted_now: bool = (am != null and am.is_muted)
+	mute_btn = UITheme.create_button("AUDIO: OFF" if muted_now else "AUDIO: ON", "", Vector2(236, 28), UITheme.COLOR_GOLD_BORDER, UITheme.COLOR_BG_DARK, 12)
+	mute_btn.pressed.connect(func():
+		var audio = get_node_or_null("/root/AudioManager")
+		if audio != null:
+			var m: bool = audio.toggle_mute()
+			mute_btn.text = "AUDIO: OFF" if m else "AUDIO: ON"
+	)
+	audio_vbox.add_child(mute_btn)
+
+	var bgm_row := HBoxContainer.new()
+	bgm_row.add_theme_constant_override("separation", 8)
+	var bgm_lbl := Label.new()
+	bgm_lbl.text = "BGM"
+	bgm_lbl.custom_minimum_size = Vector2(36, 0)
+	UITheme.style_header_label(bgm_lbl, 12, UITheme.COLOR_TEXT_GOLD)
+	bgm_row.add_child(bgm_lbl)
+	bgm_slider = HSlider.new()
+	bgm_slider.min_value = 0.0
+	bgm_slider.max_value = 1.0
+	bgm_slider.step = 0.05
+	bgm_slider.value = am.bgm_volume_linear if am != null else 0.5
+	bgm_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bgm_slider.value_changed.connect(func(v: float):
+		var audio = get_node_or_null("/root/AudioManager")
+		if audio != null and audio.has_method("set_bgm_volume_linear"):
+			audio.set_bgm_volume_linear(v)
+	)
+	bgm_row.add_child(bgm_slider)
+	audio_vbox.add_child(bgm_row)
+
+	var sfx_row := HBoxContainer.new()
+	sfx_row.add_theme_constant_override("separation", 8)
+	var sfx_lbl := Label.new()
+	sfx_lbl.text = "SFX"
+	sfx_lbl.custom_minimum_size = Vector2(36, 0)
+	UITheme.style_header_label(sfx_lbl, 12, UITheme.COLOR_TEXT_GOLD)
+	sfx_row.add_child(sfx_lbl)
+	sfx_slider = HSlider.new()
+	sfx_slider.min_value = 0.0
+	sfx_slider.max_value = 1.0
+	sfx_slider.step = 0.05
+	sfx_slider.value = am.sfx_volume_linear if am != null else 0.7
+	sfx_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sfx_slider.value_changed.connect(func(v: float):
+		var audio = get_node_or_null("/root/AudioManager")
+		if audio != null and audio.has_method("set_sfx_volume_linear"):
+			audio.set_sfx_volume_linear(v)
+	)
+	sfx_row.add_child(sfx_slider)
+	audio_vbox.add_child(sfx_row)
+
 	var exit_btn := vbox.get_node_or_null("Exit_button") as Button
 	if exit_btn != null:
 		exit_btn.text = "ABANDON EXPEDITION & QUIT"
@@ -110,6 +175,14 @@ func pause() -> void:
 		info_label.text = "Seed: %s  •  Floor: %d  •  Enemies Slain: %d  •  Coins: %d" % [
 			GameManager.current_seed, GameManager.current_level, GameManager.enemies_killed, GameManager.coins
 		]
+	var am = get_node_or_null("/root/AudioManager")
+	if am != null:
+		if mute_btn != null:
+			mute_btn.text = "AUDIO: OFF" if am.is_muted else "AUDIO: ON"
+		if bgm_slider != null:
+			bgm_slider.set_value_no_signal(am.bgm_volume_linear)
+		if sfx_slider != null:
+			sfx_slider.set_value_no_signal(am.sfx_volume_linear)
 	show()
 	get_tree().paused = true
 

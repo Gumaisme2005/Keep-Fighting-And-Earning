@@ -68,7 +68,7 @@ Keep Fighting And Earning is a 2D top-down action roguelike built with Godot Eng
 
 ## 3. Playable Character Roster
 
-The game features 8 playable heroes. All base statistics below match `Scene/Balance/Heroes/*.tres` and `Scene/BalanceConfig.gd`.
+The game features 9 playable heroes. All base statistics below match `Scene/Balance/Heroes/*.tres` and `Scene/BalanceConfig.gd`.
 
 ### 3.1 Roster Overview Table
 
@@ -82,6 +82,7 @@ The game features 8 playable heroes. All base statistics below match `Scene/Bala
 | <img src="docs/images/hero_doraemon.png" width="56" height="56" alt="Doraemon" /> | 5 | **Doraemon** | Gadget Cat of the 22nd Century | 5 | 2 | 1 | 150.0 | 4D Pocket (20 gadgets, 6 friend assists, 10 supers) |
 | <img src="docs/images/hero_miyabi.png" width="56" height="56" alt="Hoshimi Miyabi" /> | 6 | **Hoshimi Miyabi** | Frost Swordswoman | 4 | 2 | 1 | 160.0 | Frostbound Blade, dash slash, ice spikes, ice spirit |
 | <img src="docs/images/hero_luong_tho.png" width="56" height="56" alt="Luong Tho" /> | 7 | **Luong Tho** | Twin Gunblade Duelist | 5 | 2 | 1 | 155.0 | Twin Tonfa-Gunblades, Twin Barrels, White Moon form |
+| <img src="docs/images/hero_ada_wong.png" width="56" height="56" alt="Ada Wong" /> | 8 | **Ada Wong** | Crimson Espionage Agent | 4 | 2 | 1 | 168.0 | Blacktail Silenced Pistol, 180-Degree Fan Kick, Crimson Neck-Clamp Takedown |
 
 ### 3.2 Hero Profiles and Ability Breakdown
 
@@ -125,6 +126,11 @@ The game features 8 playable heroes. All base statistics below match `Scene/Bala
 - **Secondary Action (RMB - Twin Barrels)**: Fires both barrels along the aim line (2 rounds, hold to continue firing; 0.8s cooldown).
 - **Special Skill (Q - White Moon)**: Transforms into the white-haired form for 12.0 seconds, granting full damage immunity for the first 2.5 seconds and 30% damage reduction for the remaining 9.5 seconds (valid hits deal at least 1 damage), alongside +1 damage per hit, +25% attack speed, +20% movement speed, and piercing rounds. Base cooldown is 24.0 seconds with a skill-specific 30% Cooldown Reduction cap (minimum 16.8 seconds).
 
+#### 8. Ada Wong (Crimson Espionage Agent)
+- **Primary Attack (LMB - Blacktail Silenced Pistol)**: Fires high-velocity silenced pistol rounds along the aim direction (0.40s cooldown, 380 px/s speed, 240 px range).
+- **Secondary Action (RMB - 180-Degree Fan Kick)**: Executes a 180-degree crimson spinning roundhouse sweep with brief invulnerability frames, dealing 2x damage, knocking enemies back (24 px), and dazing them for 0.5s (5.0s cooldown).
+- **Special Skill (Q - Crimson Neck-Clamp Takedown)**: Vaults with full invulnerability onto a visible enemy within 110 px and clamps their neck in a spinning hurricanrana. Executes regular enemies at or below 35% HP (otherwise deals 3x basic damage), or deals 20% of max HP damage to Bosses capped at 30 damage (22.0s base cooldown with a 30% CDR cap; does not consume cooldown if no valid target is in range).
+
 ---
 
 ## 4. Enemies and Boss Encounters
@@ -159,7 +165,7 @@ Keep-Fighting-And-Earning/
 |       `-- ci.yml                 # GitHub Actions CI pipeline (30+ headless suites and FPS parity)
 |-- Assets/                        # Pixel-art sprites, tilesets, fonts, BGM tracks, and hero SFX
 |   |-- Audio/                     # Music tracks and character sound packs
-|   |-- Character/                 # Sprite sheets for all 8 heroes, 6 enemies, and 3 bosses
+|   |-- Character/                 # Sprite sheets for all 9 heroes, 6 enemies, and 3 bosses
 |   |-- Items/                     # Equipment, potion, coin, and icon atlases
 |   |-- RpgSkillIcon/              # Pixel and full-resolution Perk icons
 |   `-- UI/                        # Shop frames, pixel fonts, portraits, and HUD textures
@@ -193,10 +199,10 @@ Keep-Fighting-And-Earning/
 
 The project maintains comprehensive automated verification across unit tests, property-based invariants, combat regressions, hero verification, merchant economies, replay security, and 30/144 FPS simulation determinism.
 
-### 6.1 Local Test Runner (`run_tests.bat` - 26 Suites)
+### 6.1 Local Test Runner (`run_tests.bat` - 29 Suites)
 - **Dungeon Generation & Benchmarks**: `test_dungeon_generator_unit.tscn`, `test_dungeon_properties.tscn` (100 seeds x 5 invariants), `benchmark_dungeon_generator.tscn`
-- **Combat, Bosses, & Enemies**: `test_orc_battle.tscn`, `test_skeleton_king.tscn`, `test_werewolf.tscn`, `test_projectile_obstacles.tscn`
-- **Playable Heroes & Audio**: `test_doraemon.tscn`, `test_yugi.tscn`, `test_miyabi.tscn`, `test_luong_tho.tscn`, `test_yugi_audio.tscn`, `test_hero_sfx.tscn`
+- **Combat, Bosses, & Enemies**: `test_orc_battle.tscn`, `test_orc_directional_attack.tscn`, `test_enemy_attack_timing.tscn`, `test_skeleton_king.tscn`, `test_werewolf.tscn`, `test_projectile_obstacles.tscn`
+- **Playable Heroes & Audio**: `test_doraemon.tscn`, `test_yugi.tscn`, `test_miyabi.tscn`, `test_luong_tho.tscn`, `test_ada_wong.tscn`, `test_yugi_audio.tscn`, `test_hero_sfx.tscn`
 - **Progression, HUD, & Security**: `test_moba_hud_and_inventory.tscn`, `test_perk_system.tscn`, `test_replay_security.tscn`, `test_main_menu_modals.tscn`
 - **Guild Hall, Economy, & Shops**: `test_coins.tscn`, `test_guild_hall.tscn`, `test_hall_select.tscn`, `test_rune_portal.tscn`, `test_shop.tscn`, `test_mage_shop.tscn`, `test_potion_shop.tscn`, `test_wallet.tscn`, `test_wandering_merchant.tscn`
 
@@ -271,4 +277,5 @@ Contributor information below is sourced directly from the repository commit his
 ## 10. Third-Party Attribution
 
 - **Non-Commercial Fan Content Notice**: Character assets for Yugi / Atem (sprites, audio, voice lines, card names) are non-commercial fan content inspired by *Yu-Gi-Oh!* (Kazuki Takahashi / Konami). Audio clips are adapted from the M.U.G.E.N character "Yami Yugi" (HTDD, after Shiruzato / Mythos); see [`Assets/Audio/Yugi/CREDITS_yugi_audio.txt`](Assets/Audio/Yugi/CREDITS_yugi_audio.txt) for complete credits.
+- **Soundtrack Credits (CC0 Public Domain)**: Additional Guild Hall, Treasure Room, Deep Dungeon, Combat, and Boss music tracks are sourced from OpenGameArt.org under CC0 1.0 Public Domain Dedication; see [`Assets/Audio/CREDITS_soundtrack.txt`](Assets/Audio/CREDITS_soundtrack.txt) for full track titles, creators, and links.
 - All third-party sprites, fonts, and audio assets included in `Assets/` remain the property of their respective authors and are used strictly for educational and non-commercial development.

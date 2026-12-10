@@ -299,7 +299,7 @@ static func spawn_entities(gen: TileMap) -> void:
 
 	gen.DUNGEON_ATMOSPHERE.setup_dungeon_atmosphere(gen, gen.the_player, gen.get_effective_seed_string().hash())
 	if gen.is_inside_tree() and gen.get_node_or_null("/root/AudioManager") != null:
-		AudioManager.play_bgm("dungeon")
+		AudioManager.play_dungeon_bgm(gen.current_level)
 
 	gen.entities_ready = is_instance_valid(gen.the_player) and gen.is_ancestor_of(gen.the_player)
 	gen.room_state_changed.emit()

@@ -24,6 +24,7 @@ const HELP_LINES := [
 	"• Doraemon: Mouse Wheel / Z / X switch gadget page, Left / Right Click use the page gadgets, Q friend (or SUPER with a full power bar), F Dorayaki",
 	"• Miyabi: Left Click 3-hit combo, Shift dash slash, hold / release Right Click for a Frost Wave, Q Frost Bloom",
 	"• Lương Thơ: Left Click combo Stab → Twin Swing → Ground Smash, Right Click Twin Barrels, Q White Moon transformation",
+	"• Ada Wong: Left Click Blacktail Silenced Pistol, Right Click 180-Degree Fan Kick, Q Crimson Neck-Clamp Takedown",
 	"• Key E: Interact and pick up dropped loot or chests",
 	"• Keys 1 to 9: Quick-use potions or equip hotbar items",
 	"• Key I or Tab: Toggle Backpack & Equipment screen",
@@ -138,7 +139,7 @@ func test_size(size: Vector2i) -> void:
 			assert_test(body != null and body.autowrap_mode != TextServer.AUTOWRAP_OFF and body.get_parent() == scroll
 				and scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "controls text wraps inside a vertical-only scroll area")
 			assert_test(body != null and scroll != null and body.size.x <= scroll.size.x + 0.5, "controls text is no wider than the modal")
-			assert_test(body != null and Array(body.text.split("\n")) == HELP_LINES, "all 13 control lines are kept unchanged")
+			assert_test(body != null and Array(body.text.split("\n")) == HELP_LINES, "all 14 control lines are kept unchanged")
 			if size.y <= 360:
 				var bar := scroll.get_v_scroll_bar()
 				assert_test(bar.max_value > bar.page + 1.0, "short window: the controls text can be scrolled")

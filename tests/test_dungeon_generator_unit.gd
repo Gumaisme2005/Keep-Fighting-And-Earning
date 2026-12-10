@@ -309,7 +309,7 @@ func _test_ut10_minimap_door_zindex_atmosphere_and_audio() -> void:
 					break
 	var atmo_audio_ok: bool = (
 		atmo_node != null and torch_count >= 16 and torches_on_walls
-		and audio_mgr != null and audio_mgr.bgm_streams.size() == 3 and audio_mgr.sfx_streams.size() == 4
+		and audio_mgr != null and audio_mgr.bgm_streams.size() == audio_mgr.TRACK_PATHS.size() and audio_mgr.bgm_streams.size() >= 8 and audio_mgr.sfx_streams.size() == 4
 	)
 	_assert_true(
 		atmo_audio_ok,
@@ -418,7 +418,8 @@ func _test_ut13_balance_config_archer_nerf_and_lotr_lore() -> void:
 	var lore_ok: bool = (
 		(str(GameManager.WORLD_LORE.get("title", "")).contains("MIDDLE-EARTH") or str(GameManager.WORLD_LORE.get("title", "")).contains("TRUNG ĐỊA"))
 		and str(GameManager.WORLD_LORE.get("story", "")).contains("Moria")
-		and GameManager.CHARACTER_INFO.size() == 8
+		and GameManager.CHARACTER_INFO.size() == GameManager.CHARACTER_SCENES.size()
+		and GameManager.CHARACTER_INFO.size() >= 9
 	)
 
 	_assert_true(

@@ -108,9 +108,9 @@ func test_menu_start() -> void:
 	await _frames(3)
 	assert_test(GameManager.hall_selecting and GameManager.coins == 77 and GameManager.current_level == 1, "a fresh run in character-select mode (wallet kept)")
 	assert_test(_players().is_empty() and hall.hero == null, "nobody is controlled yet")
-	# bản nhạc trung cổ của sảnh đã bỏ (bản quyền): sảnh dùng lại nhạc menu, đang phát thì chạy tiếp
-	assert_test(AudioManager.current_bgm_key == "menu" and AudioManager.bgm_player.stream == AudioManager.bgm_streams.get("menu")
-		and not AudioManager.bgm_streams.has("hall"), "the character select keeps the main menu music (the copyrighted hall track is gone)")
+	# Sảnh Guild Hall phát bản nhạc trung cổ ấm cúng CC0 riêng ("hall"), tách biệt với nhạc menu
+	assert_test(AudioManager.current_bgm_key == "hall" and AudioManager.bgm_player.stream == AudioManager.bgm_streams.get("hall")
+		and AudioManager.bgm_streams.has("hall"), "the character select plays the cozy hall soundtrack")
 	var sel = hall.get_node_or_null("HeroSelect")
 	assert_test(sel != null and sel.camera.is_current(), "the select camera is active")
 	var vr: Rect2 = sel.VIEW_RECT
@@ -124,7 +124,8 @@ func test_menu_start() -> void:
 	vis = _visible_world(sel.camera)
 	assert_test(vr.grow(0.5).encloses(vis) and absf(vis.size.x - vr.size.x) < 1.0, "wide window: the hall still fills the width, nothing outside (%s)" % str(vis))
 	var feet_ok := true
-	for i in 8:
+	var hero_count := GameManager.CHARACTER_SCENES.size()
+	for i in hero_count:
 		feet_ok = feet_ok and vis.has_point(hall.hall_hero_node(i).global_position + Vector2(0, -2))
 	assert_test(feet_ok, "wide window: every hero is still on screen")
 	var win: Control = sel.hud.get_node("Root/Window")
@@ -140,10 +141,10 @@ func test_menu_start() -> void:
 	assert_test(title.text == "CHỌN NHÂN VẬT" and sel.hud.get_node_or_null("Root/Window/MenuButton") is Button
 		and sel.hud.get_node_or_null("Root/Window/ListButton") is Button, "title bar, main-menu and hero-list buttons")
 	var all_visible := true
-	for i in 8:
+	for i in hero_count:
 		var h: Node2D = hall.hall_hero_node(i)
 		all_visible = all_visible and h != null and h.visible
-	assert_test(all_visible, "all 8 heroes stand in the hall")
+	assert_test(all_visible, "all %d heroes stand in the hall" % hero_count)
 	assert_test(sel.ring.visible and sel.ring.global_position.distance_to(hall.hall_hero_node(2).global_position) < 1.0, "a ring marks the hero chosen last time")
 	await _leave(hall)
 
@@ -165,7 +166,8 @@ func test_panel() -> void:
 		and ui.stat_values[2].text == str(int(info.damage)) and ui.stat_values[3].text == str(int(info.speed)), "stats from BalanceConfig")
 	assert_test(ui.skills_box.get_node("Head_skill_q").text == "DURIN'S WRATH" and ui.skills_box.get_node("Body_skill_q").text.begins_with("KEY Q:"), "how to play (Q skill)")
 	assert_test(ui.show_sprite.is_playing() and ui.show_sprite.sprite_frames == olaf.sprite_frames and not olaf.visible, "big animated hero in the middle (the hall copy steps aside)")
-	assert_test(ui.thumbs.size() == 8 and ui.thumbs[1].button_pressed and not ui.thumbs[0].button_pressed, "strip of 8 heroes, Olaf highlighted")
+	var hero_count := GameManager.CHARACTER_SCENES.size()
+	assert_test(ui.thumbs.size() == hero_count and ui.thumbs[1].button_pressed and not ui.thumbs[0].button_pressed, "strip of %d heroes, Olaf highlighted" % hero_count)
 	assert_test(not sel.hud.visible, "the select HUD hides behind the panel")
 	await get_tree().create_timer(0.45).timeout
 	assert_test(sel.camera.zoom.x > 3.0 and sel.camera.global_position.distance_to(olaf.global_position) < 30.0, "camera zooms in on Olaf")
@@ -177,7 +179,7 @@ func test_panel() -> void:
 	ui.prev_button.pressed.emit()
 	ui.prev_button.pressed.emit()
 	await _frames(2)
-	assert_test(ui.index == 7 and ui.name_label.text == "LƯƠNG THƠ", "◀ wraps around to the last hero")
+	assert_test(ui.index == hero_count - 1 and ui.name_label.text == "ADA WONG", "◀ wraps around to the last hero")
 	ui.thumbs[4].pressed.emit()
 	await _frames(2)
 	assert_test(ui.index == 4 and ui.name_label.text == "YUGI / ATEM", "clicking a thumbnail shows that hero")
@@ -185,7 +187,7 @@ func test_panel() -> void:
 	var bad := []
 	var overflow := []
 	var weapon_overflow := []
-	for i in 8:
+	for i in hero_count:
 		ui.show_hero(i)
 		await _frames(2)
 		var d: Dictionary = GameManager.CHARACTER_INFO[i]
@@ -231,7 +233,7 @@ func test_start() -> void:
 	assert_test(hero.global_position.distance_to(spot) < 1.0, "he starts where his hall copy stood")
 	assert_test(not hall.hall_hero_node(5).visible and hall.hall_hero_node(2).visible, "his hall copy is hidden, the others stay")
 	assert_test(GameManager.selected_character_index == 5 and not GameManager.hall_selecting, "choice saved, select mode over")
-	assert_test(AudioManager.current_bgm_key == "menu", "the same music keeps playing after BẮT ĐẦU")
+	assert_test(AudioManager.current_bgm_key == "hall", "the same cozy hall music keeps playing after BẮT ĐẦU")
 	assert_test(hall.get_node_or_null("HeroSelect") == null or hall.get_node("HeroSelect").is_queued_for_deletion(), "select screen removed")
 	var cam: Camera2D = hero.get_node_or_null("Camera2D")
 	assert_test(cam != null and cam.is_current(), "the hero's own camera takes over")
@@ -256,7 +258,7 @@ func test_start() -> void:
 	kinds.sort()
 	assert_test(kinds == ["mage", "portal", "potion", "smith"] and md.field.size() >= 3 and md.bounds.size.x > 900.0,
 		"hall map: field + hall, rune sword, blacksmith, mages and brewers (%s)" % str(kinds))
-	assert_test(md.heroes.size() == 7 and md.blocks.size() > 10 and md.rugs.size() == 1, "hall map: waiting heroes, furniture, rug")
+	assert_test(md.heroes.size() == GameManager.CHARACTER_SCENES.size() - 1 and md.blocks.size() > 10 and md.rugs.size() == 1, "hall map: waiting heroes, furniture, rug")
 	await _leave(hall)
 
 func test_back_and_list() -> void:

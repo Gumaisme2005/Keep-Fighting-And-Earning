@@ -155,7 +155,7 @@ func test_lifecycle() -> void:
 	var s := active()
 	var old := envelope(s)
 	s.submit_event(old, source)
-	check(not s.restart_tutorial(8) and s.get_session_id() == old["session_id"] and s.get_progress()[0]["progress"] == 1,
+	check(not s.restart_tutorial(Steps.HERO_COUNT) and s.get_session_id() == old["session_id"] and s.get_progress()[0]["progress"] == 1,
 		"TUT-20 invalid restart preserves active session")
 	check(s.restart_tutorial(7) and s.get_hero_index() == 7 and not s.submit_event(envelope(s), source),
 		"TUT-17 active restart resets and revokes old producer grants")
@@ -165,7 +165,7 @@ func test_heroes_and_isolation() -> void:
 	for hero in Steps.HERO_COUNT:
 		var s := active(hero)
 		all_valid = all_valid and s.get_hero_index() == hero
-	check(all_valid and not Session.new().start_tutorial(-1) and not Session.new().start_tutorial(8), "TUT-20 all 8 heroes and invalid boundaries")
+	check(all_valid and not Session.new().start_tutorial(-1) and not Session.new().start_tutorial(Steps.HERO_COUNT), "TUT-20 all %d heroes and invalid boundaries" % Steps.HERO_COUNT)
 	var profiles := {7: {Steps.Step.MOVEMENT: 5, Steps.Step.HERO_SKILL: 2}}
 	var custom := Session.new(profiles)
 	profiles[7][Steps.Step.MOVEMENT] = 100
@@ -173,7 +173,7 @@ func test_heroes_and_isolation() -> void:
 	check(custom.get_progress()[0]["required"] == 5 and custom.get_progress()[2]["required"] == 2,
 		"TUT-20 detached hero requirements without state machine changes")
 	var invalid_rejected := true
-	for invalid in [{8: {}}, {0: {0: 0}}, {0: {0: 1.5}}, {0: {8: 1}}, {0: {0: 10001}}, {0: []}]:
+	for invalid in [{Steps.HERO_COUNT: {}}, {0: {0: 0}}, {0: {0: 1.5}}, {0: {8: 1}}, {0: {0: 10001}}, {0: []}]:
 		invalid_rejected = not Session.new(invalid).start_tutorial(0) and invalid_rejected
 	check(invalid_rejected, "TUT-20 invalid profile rejected atomically")
 	var a := active()
