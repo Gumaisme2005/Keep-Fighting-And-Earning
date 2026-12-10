@@ -90,6 +90,7 @@ var _combat_room_spawn_cells: Dictionary = {}
 var reserved_trap_positions: Array[Vector2i] = []
 var forbidden_decor_cells = {}
 var planned_enemy_spawns: Array = []
+var planned_elite_assignments: Array = []
 var enemy_spawn_shortfalls: Array[Dictionary] = []
 var room_managers: Dictionary = {}
 var visited_rooms: Dictionary = {0: true}
@@ -129,12 +130,14 @@ func get_effective_seed_string() -> String:
 	return map_seed + "_" + str(current_level)
 
 func generate_dungeon() -> void:
+	entities_ready = false
 	clear()
 	_configure_enemy_density()
 	rng.seed = get_effective_seed_string().hash()
 	reserved_trap_positions.clear()
 	forbidden_decor_cells.clear()
 	planned_enemy_spawns.clear()
+	planned_elite_assignments.clear()
 	room_managers.clear()
 	visited_rooms = {0: true}
 	active_boss = null
@@ -146,6 +149,7 @@ func generate_dungeon() -> void:
 	_decorate_combat_room_pillars()
 	scatter_decorations()
 	plan_enemy_spawns()
+	plan_elite_assignments()
 	dungeon_generated.emit()
 
 func _configure_enemy_density() -> void:
@@ -172,8 +176,12 @@ func _is_valid_combat_spawn_cell(room_index: int, cell: Vector2i) -> bool:
 func plan_enemy_spawns() -> void:
 	Spawner.plan_enemy_spawns(self)
 
+func plan_elite_assignments() -> void:
+	Spawner.plan_elite_assignments(self)
+
 func spawn_entities() -> void:
-	entities_ready = false
+	if entities_ready:
+		return
 	Spawner.spawn_entities(self)
 	entities_ready = not generated_rooms.is_empty() and is_instance_valid(the_player) and is_ancestor_of(the_player)
 	if entities_ready:
