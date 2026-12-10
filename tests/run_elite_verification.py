@@ -22,6 +22,8 @@ ELITE = {
     'test_elite_reward': 'ELITE REWARD RESULTS',
 }
 REGRESSIONS = {
+    'test_ada_wong': 'ADA WONG RESULTS',
+    'test_ada_elite_integration': 'ADA ELITE RESULTS',
     'test_enemy_floor_balance': 'ENEMY FLOOR RESULTS',
     'test_enemy_ai_integration': '[SUMMARY] Enemy AI integration',
     'test_tactical_navigation_contract': '[SUMMARY] Tactical navigation contract',

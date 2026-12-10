@@ -8,6 +8,13 @@ var failed := 0
 var errors := SUPPORT.ERRORS.RuntimeErrors.new()
 var shots := 0
 
+# Test input adapter only: keep Ada's production combat and replay recording,
+# while supplying world-space aim without the unattended desktop's cursor.
+class ProbeAda extends "res://Scene/Character/AdaWong/ada_wong.gd":
+	var probe_aim := Vector2.ZERO
+	func get_aim_world_position() -> Vector2:
+		return probe_aim
+
 func _ready() -> void:
 	OS.add_logger(errors)
 	run.call_deferred()
@@ -45,6 +52,13 @@ func run() -> void:
 	GameManager.selected_character_index = hero_index
 	GameManager.selected_character_scene = GameManager.CHARACTER_SCENES[hero_index]
 	GameManager.start_new_run(seed_text, false, [])
+	if hero_index == 8:
+		var template := GameManager.selected_character_scene.instantiate()
+		template.set_script(ProbeAda)
+		var aimed_scene := PackedScene.new()
+		check(aimed_scene.pack(template) == OK, "Ada probe input adapter preserves production scene")
+		template.free()
+		GameManager.selected_character_scene = aimed_scene
 	var world := SUPPORT.WORLD.instantiate()
 	var gen: TileMap = world.get_node("TileMap")
 	add_child(world)
@@ -126,7 +140,10 @@ func run() -> void:
 		living.sort_custom(func(a, b): return a.global_position.distance_squared_to(hero.global_position) < b.global_position.distance_squared_to(hero.global_position))
 		var target: BaseEnemy = living[0]
 		var aim := hero.get_global_transform_with_canvas() * (hero.to_local(target.global_position) + Vector2(0, -10))
-		Input.warp_mouse(aim)
+		if hero is ProbeAda:
+			hero.probe_aim = target.global_position + Vector2(0, -10)
+		else:
+			Input.warp_mouse(aim)
 		var delta := target.global_position + Vector2(-16, 0) - hero.global_position
 		var direction := delta.normalized() if delta.length() > 5 else Vector2.ZERO
 		for enemy in living:
@@ -141,6 +158,10 @@ func run() -> void:
 		controls(direction, attack)
 		if hero.can_use_skill and target.global_position.distance_to(hero.global_position) < 45:
 			hero.pending_q_skill = true
+		# The generic probe already uses Q. Ada also needs her production
+		# defensive kick when this melee-oriented bot enters contact range.
+		if hero.hero_balance_id == "ada_wong" and hero.rmb_cd <= 0.0 and target.global_position.distance_to(hero.global_position) < 52:
+			hero.pending_rmb_skill = true
 		if hero.global_position.distance_to(position_before) > 2: moves += 1
 		position_before = hero.global_position
 		var observed: BaseEnemy = elite_ref.get_ref()

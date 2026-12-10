@@ -38,9 +38,9 @@ jobs:
       - name: Verify Elite evidence runner rejects incomplete or failed suites
         run: python3 -m unittest discover -s tests -p test_elite_runner.py -v
 
-      - name: Run all six Elite suites with Selection, Runtime and Reward at 30 and 144 FPS
+      - name: Run Elite suites, Ada compatibility and regressions with cross-FPS Elite traces
         timeout-minutes: 15
-        run: python3 tests/run_elite_verification.py --godot godot --cross-fps
+        run: python3 tests/run_elite_verification.py --godot godot --cross-fps --regressions
 
       - name: Upload Elite Verification Evidence
         if: always()

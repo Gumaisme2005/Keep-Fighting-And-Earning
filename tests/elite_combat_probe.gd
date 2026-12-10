@@ -78,7 +78,7 @@ func run_matrix() -> void:
 	file.close()
 	OS.remove_logger(errors)
 	for message in errors.messages: printerr("[RUNTIME] ", message)
-	check(errors.messages.is_empty() and rows.size() == 120, "Complete eight-hero five-species normal/two-modifier matrix without runtime errors")
+	check(errors.messages.is_empty() and rows.size() == GameManager.CHARACTER_SCENES.size() * SUPPORT.SCENES.size() * 3, "Complete full-roster five-species normal/two-modifier matrix without runtime errors")
 	print("ELITE COMBAT RESULTS: %d PASSED, %d FAILED" % [passed, failed])
 	get_tree().quit(1 if failed else 0)
 
