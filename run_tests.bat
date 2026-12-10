@@ -4,18 +4,13 @@ cd /d "%~dp0"
 
 title Keep Fighting And Earning - Automated Test Suite
 
-if not defined GODOT_BIN set "GODOT_BIN=B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64_console.exe"
-if not exist "!GODOT_BIN!" (
-    set "GODOT_BIN=B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64.exe"
-)
 if not exist "!GODOT_BIN!" (
     for %%I in (godot.exe godot4.exe) do (
         if not "%%~$PATH:I"=="" set "GODOT_BIN=%%~$PATH:I"
     )
 )
 if not exist "!GODOT_BIN!" (
-    echo [ERROR] Godot executable not found at B:\EnvironmentDev\Godot\Godot_v4.7.2-stable_win64_console.exe
-    echo Please verify the Godot binary path.
+    echo [ERROR] Godot executable not found. Set GODOT_BIN or add godot.exe to PATH.
     pause
     exit /b 1
 )
@@ -24,6 +19,19 @@ echo ==================================================================
 echo   KEEP FIGHTING AND EARNING - AUTOMATED TEST SUITE
 echo   Godot: !GODOT_BIN!
 echo ==================================================================
+
+echo.
+echo [Elite] Running all six Elite suites, Selection, Runtime and Reward at 30/144 FPS...
+where py >nul 2>&1
+if !ERRORLEVEL! EQU 0 (
+    py -3 tests\run_elite_verification.py --godot "!GODOT_BIN!" --cross-fps
+) else (
+    python tests\run_elite_verification.py --godot "!GODOT_BIN!" --cross-fps
+)
+if !ERRORLEVEL! NEQ 0 (
+    echo [FAILED] Elite verification failed. See .godot\elite_verification for evidence.
+    exit /b !ERRORLEVEL!
+)
 
 echo.
 echo [1/29] Running Unit Tests (UT-01 .. UT-13)...
@@ -282,6 +290,14 @@ if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Ada Wong Tests failed.
     pause
     exit /b 1
+)
+
+echo.
+echo [Ada/Elite] Running real-enemy compatibility tests...
+"!GODOT_BIN!" --headless --path . "res://tests/test_ada_elite_integration.tscn"
+if !ERRORLEVEL! NEQ 0 (
+    echo [FAILED] Ada/Elite compatibility tests failed.
+    exit /b !ERRORLEVEL!
 )
 
 echo.

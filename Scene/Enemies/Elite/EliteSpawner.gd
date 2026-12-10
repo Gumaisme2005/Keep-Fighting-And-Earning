@@ -1,0 +1,143 @@
+class_name EliteSpawner
+extends RefCounted
+
+## Deterministic Elite enemy selection and runtime delegation.
+##
+## This module owns the *selection* responsibility only:
+## - floor-based spawn chance,
+## - room/enemy eligibility,
+## - a dedicated, dungeon-seed-derived RNG stream,
+## - deterministic modifier assignment.
+##
+## BaseEnemy owns spawn-time stat application and publishes Elite state only
+## after a successful conversion. Selection never consumes the dungeon RNG.
+
+const EliteModifier = preload("res://Scene/Enemies/EliteEnemyModifier.gd")
+
+## Mirrors DungeonGenerator.RoomType.COMBAT. Duplicated as a plain int so this
+## reusable module does not need to preload the dungeon generator (which would
+## create a preload cycle through DungeonSpawner).
+const COMBAT_ROOM_TYPE: int = 1
+
+## Stable salt that keeps the elite stream independent from every other RNG
+## stream derived from the same dungeon seed.
+const SEED_SALT: String = "elite_v1"
+
+const ARMORED_ORC_BALANCE_ID: String = "armored_orc"
+const ARMORED_ORC_SCENE_PATH: String = "res://Scene/Enemies/Armored_orc/armored_orc.tscn"
+
+## Compatibility metadata keys published by BaseEnemy after successful conversion.
+const META_IS_ELITE: String = "is_elite"
+const META_ELITE_MODIFIER: String = "elite_modifier"
+
+
+## One roll per eligible room; no guarantee or pity at early floors.
+static func spawn_chance_for_floor(floor_number: int) -> float:
+	if floor_number < 1:
+		return 0.0
+	if floor_number <= 2:
+		return 0.05
+	if floor_number <= 4:
+		return 0.10
+	if floor_number <= 6:
+		return 0.15
+	if floor_number <= 9:
+		return 0.20
+	return 0.25
+
+
+## Case-sensitive modifier validation delegated to the Commit 2 model.
+static func is_valid_modifier(modifier: String) -> bool:
+	return EliteModifier.is_valid_modifier(modifier)
+
+
+## True only for a regular BaseEnemy that is not a boss, not the Armored Orc,
+## and not already elite.
+static func can_be_elite(enemy: Node) -> bool:
+	if enemy == null or not is_instance_valid(enemy):
+		return false
+	if not (enemy is BaseEnemy):
+		return false
+	if not enemy.has_elite_eligibility():
+		return false
+	if _is_already_elite(enemy):
+		return false
+	return true
+
+
+## Only the five canonical regular species participate in planned selection.
+static func is_eligible_enemy_scene(scene: PackedScene) -> bool:
+	if scene == null:
+		return false
+	return scene.resource_path in EliteModifier.ELIGIBLE_SCENES.values()
+
+
+## Pure room-level selection. Exactly one probability roll happens per eligible
+## Combat Room. Returns {} when no elite is selected, otherwise
+## {"spawn_index": int, "modifier": String}. The input array is never mutated.
+static func select_elite_for_room(
+	room_type: int,
+	floor_number: int,
+	room_index: int,
+	dungeon_seed: String,
+	eligible_spawn_indices: Array
+) -> Dictionary:
+	if room_type != COMBAT_ROOM_TYPE:
+		return {}
+	if eligible_spawn_indices == null or eligible_spawn_indices.is_empty():
+		return {}
+
+	var chance := spawn_chance_for_floor(floor_number)
+	if chance <= 0.0:
+		return {}
+
+	# Independent stream: never reads, seeds, or advances the dungeon RNG.
+	var elite_rng := RandomNumberGenerator.new()
+	elite_rng.seed = _seed_for(floor_number, room_index, dungeon_seed)
+
+	# The single room-level probability roll.
+	if elite_rng.randf() >= chance:
+		return {}
+
+	var pick := elite_rng.randi_range(0, eligible_spawn_indices.size() - 1)
+	var modifier := _pick_modifier(elite_rng)
+	if modifier.is_empty():
+		return {}
+
+	return {
+		"spawn_index": int(eligible_spawn_indices[pick]),
+		"modifier": modifier,
+	}
+
+
+## Applies the elite assignment on an initialized enemy. Returns false for an
+## invalid modifier, an ineligible enemy, or an already-elite enemy without any
+## side effects. BaseEnemy validates the spawn lifecycle before modifying stats.
+static func apply_modifier(enemy: Node, modifier: String) -> bool:
+	if not is_valid_modifier(modifier):
+		return false
+	if not can_be_elite(enemy):
+		return false
+
+	return (enemy as BaseEnemy).apply_elite_modifier(modifier)
+
+
+## Stable, deterministic seed derivation from the dungeon seed plus floor and
+## room identity. Uses only strings/ints so no instance IDs or memory addresses
+## can leak into the result.
+static func _seed_for(floor_number: int, room_index: int, dungeon_seed: String) -> int:
+	var seed_text := "%s|%s|%d|%d" % [dungeon_seed, SEED_SALT, floor_number, room_index]
+	return seed_text.hash()
+
+
+static func _pick_modifier(elite_rng: RandomNumberGenerator) -> String:
+	var modifiers := EliteModifier.get_supported_modifiers()
+	if modifiers.is_empty():
+		return ""
+	return modifiers[elite_rng.randi_range(0, modifiers.size() - 1)]
+
+
+static func _is_already_elite(enemy: Node) -> bool:
+	if (enemy as BaseEnemy).is_elite:
+		return true
+	return enemy.has_meta(META_IS_ELITE) and enemy.get_meta(META_IS_ELITE) == true
