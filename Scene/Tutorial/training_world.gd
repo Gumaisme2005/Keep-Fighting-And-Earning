@@ -3,6 +3,9 @@ extends Node2D
 var hero: CharacterBody2D
 var targets: Array[Node2D] = []
 
+func _enter_tree() -> void:
+	add_to_group("tutorial_training")
+
 func training_targets() -> Array:
 	return targets.filter(func(target): return is_instance_valid(target) and not target.is_queued_for_deletion())
 

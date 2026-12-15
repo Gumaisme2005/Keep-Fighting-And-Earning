@@ -7,6 +7,8 @@ class_name BaseEnemy
 
 const BalanceData = preload("res://Scene/BalanceConfig.gd")
 const FloorBalance = preload("res://Scene/Balance/EnemyFloorBalance.gd")
+const EliteModifier = preload("res://Scene/Enemies/EliteEnemyModifier.gd")
+const ElitePresentation = preload("res://Scene/Enemies/Elite/EliteVisual.gd")
 var combat_floor: int = 1
 var armor_piercing: float = 0.0
 
@@ -26,7 +28,14 @@ var hp: int = 3
 var max_hp: int = 3
 var is_dead: bool = false
 var is_attacking: bool = false
-var is_active: bool = false
+var is_active: bool = false:
+	set(value):
+		is_active = value
+		if is_instance_valid(_elite_visual):
+			_elite_visual.refresh_animation()
+var is_elite: bool = false
+var elite_modifier: String = ""
+var _elite_visual: Node2D = null
 
 # --- THÔNG TIN ĐIỀU HƯỚNG AI & TIẾT KIỆM TÍNH TOÁN RAYCAST ---
 var _ai_tick_timer: float = 0.0
@@ -68,6 +77,45 @@ func _apply_balance_stats() -> void:
 		speed = float(cfg.get("speed", speed))
 		attack_range = float(cfg.get("attack_range", attack_range))
 		drop_chance = float(cfg.get("drop_chance", drop_chance))
+
+## Category/arena eligibility shared by conversion and rewards, including at death.
+func has_elite_eligibility() -> bool:
+	if not EliteModifier.is_eligible_species(enemy_balance_id, scene_file_path) or is_in_group("boss") or get_meta("summoned", false) == true:
+		return false
+	# Arena-local exclusion: completing a tutorial never disables real dungeon Elites.
+	var ancestor: Node = self
+	while ancestor != null:
+		if ancestor.is_in_group("tutorial_training"):
+			return false
+		ancestor = ancestor.get_parent()
+	return true
+
+## Spawn-only conversion, after the complete subclass _ready() and floor scaling.
+## Validate everything before changing stats or publishing compatibility metadata.
+func apply_elite_modifier(modifier: String) -> bool:
+	if not EliteModifier.is_valid_modifier(modifier):
+		return false
+	if not is_node_ready() or is_queued_for_deletion():
+		return false
+	if not has_elite_eligibility():
+		return false
+	if is_elite or get_meta("is_elite", false) == true:
+		return false
+	if is_dead or is_active or is_attacking or hp <= 0 or hp != max_hp:
+		return false
+
+	var stats := EliteModifier.get_modified_stats(max_hp, speed, modifier)
+	max_hp = int(stats[EliteModifier.MAX_HP_KEY])
+	hp = max_hp
+	speed = float(stats[EliteModifier.MOVE_SPEED_KEY])
+	is_elite = true
+	elite_modifier = modifier
+	set_meta("is_elite", is_elite)
+	set_meta("elite_modifier", elite_modifier)
+	_elite_visual = ElitePresentation.new()
+	_elite_visual.name = "EliteVisual"
+	add_child(_elite_visual)
+	return true
 
 func _find_player() -> void:
 	player = null
@@ -130,6 +178,8 @@ func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
+	if is_instance_valid(_elite_visual):
+		_elite_visual.stop()
 	is_attacking = false
 	# Count eligible defeats at death, rather than animation completion order.
 	_drop_potion_loot()
