@@ -4,6 +4,28 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-13] — Chuyển Ô Nhập Seed Vào SETTINGS (Seed Ngẫu Nhiên / Seed Tự Chọn)
+
+- **Menu chính** (`Menu/main menu/main_menu.gd`): bỏ khung "THE PALANTÍR — DUNGEON SEED" (ô nhập seed + Random + Save) khỏi menu. Thêm nút **SETTINGS** phía trên QUIT GAME.
+- **Modal SETTINGS > DUNGEON SEED**:
+  - **RANDOM SEED**: mỗi chuyến thám hiểm mới (START EXPEDITION) tung một seed ngẫu nhiên mới. Seed đã chơi vẫn nằm trong SAVED SEEDS & COMBAT REPLAYS để Retry.
+  - **CUSTOM SEED**: nhập seed riêng, mọi chuyến mới dùng đúng seed đó. Chỉ nhận chữ, số, `-`, `_` (dấu cách thành `_`); seed thực sự được dùng hiện ngay bên dưới. Ô trống / toàn ký tự lạ thì giữ seed cũ. Nút Save thêm seed vào SAVED SEEDS.
+  - Chế độ không chọn thì ô nhập và nút Save bị làm mờ. Modal căn giữa, co lại và cuộn dọc khi cửa sổ nhỏ như các modal khác.
+- **GameManager**: thêm `seed_mode` (`"random"` / `"custom"`), `custom_seed`, `set_seed_mode()`, `set_custom_seed()`, `next_run_seed()`. Hai giá trị được lưu trong file save khi đổi chế độ, nhấn Enter, rời ô nhập hoặc đóng SETTINGS. Save cũ: seed từng nhập ở menu trở thành seed tự chọn, chế độ mặc định là ngẫu nhiên.
+- Không đổi: RETRY CURRENT SEED, SELECT NEW CHAMPION (cùng seed), EMBARK ON NEW EXPEDITION trong menu tạm dừng (seed ngẫu nhiên), Play / Retry / Replay trong SAVED SEEDS.
+- **Kiểm thử**:
+  - `test_main_menu_modals` **211/211**: SETTINGS nằm gọn trong 7 cỡ cửa sổ; menu chính không còn ô nhập seed; đổi chế độ, làm sạch seed, từ chối seed rỗng, lưu / tải lại từ file save, save cũ, nút Save.
+  - `test_hall_select` **64/64**: START dùng đúng seed tự chọn.
+  - `tests/save_guard.gd` trả lại cả chế độ seed sau khi test.
+- **Dọn cảnh báo GDScript** (bảng Debugger khi chạy game từ editor không còn cảnh báo nào từ code game, hành vi không đổi):
+  - `GameManager.start_new_run()`: tham số `custom_seed` đổi tên thành `requested_seed` (trùng tên biến `custom_seed` mới).
+  - `yugi.gd`: biến cục bộ `input_direction` → `move_dir` (trùng hàm `input_direction()` của `BasePlayer`).
+  - `tutorial_ui.gd`: `offset` → `letterbox` (trùng thuộc tính của `CanvasLayer`); `tutorial_input_lease.gd`: tham số lambda `record` → `r`, ép `mouse_mode` sang `Input.MouseMode`; `tutorial_inventory_context.gd`: bỏ biến `now` không dùng.
+  - `ItemDatabase.gd`: ép `rarity` sang `ItemData.Rarity`. Các phép chia nguyên có chủ ý (`ItemDatabase`, `EnemyFloorBalance`, `tutorial_ui`) và `_has_observed_los` (chỉ dùng ở lớp con) được đánh dấu `@warning_ignore`.
+  - Các bộ test liên quan vẫn PASS: `test_enemy_floor_balance` 1054, `test_equipment_loot_perk_balance` 431, `test_tutorial_final_regression` 399, `test_tutorial_ui` 119, `test_tutorial_inventory_isolation` 100, `test_tutorial_hall_integration` 82, `test_potion_system` 134, `test_yugi`, `test_yugi_audio` 49.
+
+---
+
 ## [2026-11-23] — Sửa Chữ "Vũ Khí" Tràn Viền Ở Màn Chọn Nhân Vật
 
 - **Lỗi**: ở bảng CHỈ SỐ của màn chọn nhân vật (`Scene/UI/HeroSelectUI.gd`), vũ khí của Doraemon ("4D POCKET - 20 GADGETS, 6 FRIENDS, 10 SUPERS") xuống 4 dòng; dòng cuối ("SUPERS") nằm ở y = 153–163 trong bảng cao 164 px, đè lên viền dưới (viền của `panel.png` bắt đầu từ y = 158).
