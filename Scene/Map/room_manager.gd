@@ -105,20 +105,13 @@ func lock_room() -> void:
 		if is_boss_room:
 			if not _boss_plays_intro():
 				get_tree().call_group("game_ui", "show_banner", "BEHOLD — BOSS CHIEFTAIN EMERGES!", Color(1.0, 0.3, 0.3))
-		elif not _has_mini_boss():
+		else:
 			get_tree().call_group("game_ui", "show_banner", "GATES SEALED — VANQUISH THE HORDE!", Color(1.0, 0.75, 0.2))
 
 ## Boss có cutscene mở màn (Skeleton King) tự hiện banner của mình khi cutscene xong.
 func _boss_plays_intro() -> bool:
 	for enemy in enemies:
 		if is_instance_valid(enemy) and enemy.has_method("has_intro_cutscene") and enemy.has_intro_cutscene():
-			return true
-	return false
-
-## Phòng mini boss (bọ cạp) tự hiện banner riêng khi trồi lên, không dùng banner "đám quái".
-func _has_mini_boss() -> bool:
-	for enemy in enemies:
-		if is_instance_valid(enemy) and enemy.is_in_group("mini_boss"):
 			return true
 	return false
 
