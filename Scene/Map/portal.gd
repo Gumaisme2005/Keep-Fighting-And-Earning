@@ -1,6 +1,7 @@
 extends Area2D
 
 const InventoryManagerScript = preload("res://Scene/Character/InventoryManager.gd")
+const VillainMeeting = preload("res://Scene/Cutscene/villain_meeting_cutscene.gd")
 
 var is_ready: bool = false
 var is_teleporting: bool = false
@@ -200,8 +201,16 @@ func _trigger_teleport() -> void:
 	var uis = get_tree().get_nodes_in_group("game_ui")
 	if not uis.is_empty() and uis[0].has_method("open_perk_selection"):
 		uis[0].open_perk_selection(func():
-			_proceed_to_next_floor()
+			_after_perk_selection()
 		)
+	else:
+		_after_perk_selection()
+
+## Chọn perk xong: nếu tới lượt thì chạy cutscene cốt truyện (sau boss tầng 3, 1 lần mỗi run) rồi mới xuống tầng.
+func _after_perk_selection() -> void:
+	var hero := _resolve_active_player()
+	if hero != null and VillainMeeting.should_play(get_parent()):
+		VillainMeeting.start(get_parent(), self, hero, _proceed_to_next_floor)
 	else:
 		_proceed_to_next_floor()
 
