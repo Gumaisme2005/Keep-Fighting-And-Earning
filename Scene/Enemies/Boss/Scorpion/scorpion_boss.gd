@@ -3,7 +3,8 @@ extends CharacterBody2D
 ##
 ## Trước khi có người vào phòng chỉ thấy một cái hố tối giữa phòng. Cổng đóng thì bọ cạp trồi lên từ hố
 ## (vòng băng gây sát thương quanh hố), hiện thanh máu boss, rồi cứ ~9 giây đổi sang một dạng khác
-## (dưới 50% máu: ~6.5 giây, nghỉ giữa các đòn ngắn hơn, đòn mạnh hơn). Mỗi dạng có 2 đòn:
+## (dưới 50% máu: ~6.5 giây, nghỉ giữa các đòn ngắn hơn, đòn mạnh hơn). Giữa các đòn nó bò vòng quanh
+## người chơi ở khoảng cách riêng của từng dạng, thỉnh thoảng đổi chiều. Mỗi dạng có 2 đòn:
 ##   HƯ KHÔNG (tím)  burrow: chui xuống hố, vết đất bám theo người chơi rồi trồi lên ngay dưới chân
 ##                   orbs:   bắn vòng cầu hư không ra mọi hướng
 ##   ĐỘC (xanh lá)   spit:   phun 3 cục độc thành vũng độc (đứng trong vũng mất máu theo nhịp)
@@ -40,10 +41,13 @@ const FORM_INFO := {
 }
 const FORM_TIME := 9.0
 const FORM_TIME_ENRAGED := 6.5
-const ACTION_GAP := 1.4
-const ACTION_GAP_ENRAGED := 0.85
+const ACTION_GAP := 1.9          # giữa hai đòn: bò quanh người chơi
+const ACTION_GAP_ENRAGED := 1.2
 const ENRAGE_RATIO := 0.5
-const MOVE_SPEED := 34.0
+const MOVE_SPEED := 52.0
+const MOVE_SPEED_ENRAGED := 68.0
+## khoảng cách bọ cạp muốn giữ với người chơi ở từng dạng (bò vòng quanh ở khoảng đó)
+const PREFERRED_RANGE := {Form.VOID: 104.0, Form.POISON: 84.0, Form.EARTH: 80.0, Form.BLOOD: 56.0}
 const TRANSFORM_TIME := 0.8
 const ROOM_MARGIN := 20.0
 # khung sự kiện (chỉ số trong danh sách khung của từng hoạt ảnh)
@@ -86,6 +90,9 @@ var _flash_left := 0.0
 var _flash_total := 0.0
 var _anim_done := false
 var _anim_speed := 1.0
+var _orbit_dir := 1.0            # 1 / -1: bò vòng theo / ngược chiều kim đồng hồ quanh người chơi
+var _orbit_left := 0.0
+var _walk_time := 0.0
 
 var sprite: AnimatedSprite2D
 var glow: PointLight2D
@@ -245,21 +252,53 @@ func _step_idle(delta: float) -> void:
 	action_timer -= delta
 	var h := _hero()
 	if h != null:
-		var to: Vector2 = Hazard.hero_center(h) - global_position
-		var dist := to.length()
-		var speed := MOVE_SPEED * (1.3 if enraged else 1.0)
-		if dist > 120.0:
-			velocity = to.normalized() * speed
-		elif dist < 46.0:
-			velocity = -to.normalized() * speed * 0.8
-		else:
-			velocity = Vector2.ZERO
+		velocity = _roam_velocity(Hazard.hero_center(h), delta)
 		move_and_slide()
+		if get_slide_collision_count() > 0:
+			_orbit_dir = -_orbit_dir       # đụng tường / người chơi thì bò ngược lại
+	else:
+		velocity = Vector2.ZERO
+	_walk_bob(delta)
 	if form_timer <= 0.0:
 		_start("transform")
 		return
 	if action_timer <= 0.0 and h != null:
 		_choose_attack(Hazard.hero_center(h).distance_to(global_position))
+
+## Bò vòng quanh người chơi ở khoảng cách của dạng hiện tại, thỉnh thoảng đổi chiều (theo RNG của trận),
+## và tránh dồn vào góc phòng.
+func _roam_velocity(hero_pos: Vector2, delta: float) -> Vector2:
+	_orbit_left -= delta
+	if _orbit_left <= 0.0:
+		_orbit_left = rng.randf_range(1.1, 2.3)
+		if rng.randf() < 0.55:
+			_orbit_dir = -_orbit_dir
+	var center := global_position + BODY_CENTER
+	var to := hero_pos - center
+	var dist := to.length()
+	var radial := to / dist if dist > 0.01 else Vector2.DOWN
+	var want: float = PREFERRED_RANGE[form]
+	var approach := clampf((dist - want) / 36.0, -1.0, 1.0)
+	var dir := radial * approach + radial.orthogonal() * _orbit_dir * 0.9
+	var inside := _clamp_room(global_position)
+	if room_rect.size != Vector2i.ZERO and is_instance_valid(tilemap):
+		var a: Vector2 = tilemap.to_global(Vector2(room_rect.position) * 16.0) + Vector2(ROOM_MARGIN + 24.0, ROOM_MARGIN + 24.0)
+		var b: Vector2 = tilemap.to_global(Vector2(room_rect.end) * 16.0) - Vector2(ROOM_MARGIN + 24.0, ROOM_MARGIN + 24.0)
+		inside = global_position.clamp(a, b)
+	if inside.distance_to(global_position) > 0.5:
+		dir += (inside - global_position).normalized() * 1.2
+	if dir.length() > 1.0:
+		dir = dir.normalized()
+	return dir * (MOVE_SPEED_ENRAGED if enraged else MOVE_SPEED)
+
+## Nhún nhẹ theo bước chân khi đang bò (hoạt ảnh đứng của bọ cạp vốn đã cử động chân).
+func _walk_bob(delta: float) -> void:
+	if velocity.length() > 4.0:
+		_walk_time += delta
+		sprite.position = SPRITE_OFFSET + Vector2(0, -roundf(absf(sin(_walk_time * 9.0)) * 1.5))
+	else:
+		_walk_time = 0.0
+		sprite.position = SPRITE_OFFSET
 
 func _choose_attack(dist: float) -> void:
 	var roll := rng.randf()
@@ -278,6 +317,7 @@ func _start(name_: String) -> void:
 	action_time = 0.0
 	stage = 0
 	velocity = Vector2.ZERO
+	sprite.position = SPRITE_OFFSET
 	targets.clear()
 
 func _end_action() -> void:
@@ -286,7 +326,7 @@ func _end_action() -> void:
 	velocity = Vector2.ZERO
 	sprite.flip_h = false
 	_anim_speed = 1.0
-	action_timer = (ACTION_GAP_ENRAGED if enraged else ACTION_GAP) + rng.randf_range(0.0, 0.4)
+	action_timer = (ACTION_GAP_ENRAGED if enraged else ACTION_GAP) + rng.randf_range(0.0, 0.6)
 	_play(FORM_INFO[form].idle)
 
 # ------------------------------------------------------------------ emerge / transform
