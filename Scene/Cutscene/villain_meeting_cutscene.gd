@@ -6,6 +6,9 @@ extends Node
 ## Điều khiển: Space / Enter / E / chuột trái - hiện hết câu đang gõ, bấm lần nữa sang câu sau; ESC - bỏ qua cả đoạn.
 ## Game tạm dừng suốt cutscene (mọi thứ ở đây chạy với PROCESS_MODE_ALWAYS) nên không khung vật lý nào trôi qua:
 ## Combat Replay không bị lệch dù người chơi đọc nhanh hay chậm. Khi đang xem replay thì không chạy.
+## Phông nền vẫn sống: đuốc, linh hồn xanh (DungeonAtmosphere) và vòng xoáy của cổng tiếp tục chuyển động
+## (chỉ là hình ảnh, chạy theo đồng hồ thật, không đụng tới gameplay). Đồ rơi, xu và những thứ nhân vật để lại
+## (đòn đánh, triệu hồi...) được ẩn đi cho sân khấu gọn; tầng sau vốn dọn sạch chúng.
 
 signal finished
 
@@ -75,6 +78,8 @@ var _hero_state: Dictionary = {}
 var _hidden_ui: Array[Dictionary] = []
 var _prev_camera: Camera2D
 var _was_paused := false
+var _hidden_props: Array[Dictionary] = []      # {ref, visible}: đồ rơi / xu / thứ nhân vật để lại
+var _live_props: Array[Dictionary] = []        # {ref, mode}: phông nền vẫn chạy khi game tạm dừng
 
 ## Tới lượt cutscene chưa: tầng 3, chưa xem trong run này, không phải đang xem replay.
 static func should_play(level_gen: Node) -> bool:
@@ -110,6 +115,7 @@ func _ready() -> void:
 	get_tree().paused = true
 	room_rect = _find_room()
 	_set_portal_labels(false)
+	_stage_world()
 	_build_overlay()
 	_hidden_ui = CutsceneUtil.hide_hud(get_tree(), hero, layer)
 	_run()
@@ -224,6 +230,7 @@ func _teardown() -> void:
 		camera.queue_free()
 	_restore_hero()
 	_set_portal_labels(true)
+	_unstage_world()
 	CutsceneUtil.restore_hud(_hidden_ui)
 	if is_inside_tree():
 		get_tree().paused = _was_paused
@@ -418,6 +425,45 @@ func _update_camera(delta: float, snap: bool) -> void:
 		camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), k)
 	if is_instance_valid(light):
 		light.global_position = light.global_position.lerp(box.get_center() + Vector2(0, -20), 1.0 if snap else 1.0 - exp(-3.0 * delta))
+
+## Dọn sân khấu: ẩn đồ rơi, xu và những gì nhân vật để lại trên sàn; cho phông nền tiếp tục chuyển động.
+func _stage_world() -> void:
+	var props: Array = []
+	for g in ["world_items", "coin_pickups"]:
+		props.append_array(get_tree().get_nodes_in_group(g))
+	if is_instance_valid(gen):
+		for c in gen.get_children():
+			var sc = c.get_script()
+			if c != hero and sc is Script and String((sc as Script).resource_path).begins_with("res://Scene/Character/"):
+				props.append(c)
+	for n in props:
+		if n is CanvasItem and is_instance_valid(n) and (n as CanvasItem).visible:
+			_hidden_props.append({"ref": weakref(n), "visible": true})
+			(n as CanvasItem).visible = false
+	var live: Array = []
+	if is_instance_valid(gen):
+		var atmo := gen.get_node_or_null("DungeonAtmosphere")
+		if atmo != null:
+			live.append(atmo)
+	if is_instance_valid(portal):
+		for c in portal.find_children("*", "", true, false):
+			if c is AnimatedSprite2D or c is GPUParticles2D or c is CPUParticles2D or c is PointLight2D:
+				live.append(c)
+	for n in live:
+		_live_props.append({"ref": weakref(n), "mode": n.process_mode})
+		n.process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _unstage_world() -> void:
+	for r in _hidden_props:
+		var n = r.ref.get_ref()
+		if is_instance_valid(n):
+			n.visible = bool(r.visible)
+	_hidden_props.clear()
+	for r in _live_props:
+		var n = r.ref.get_ref()
+		if is_instance_valid(n):
+			n.process_mode = int(r.mode)
+	_live_props.clear()
 
 ## Chữ "DESCENT GATEWAY" của cổng ẩn trong lúc cutscene.
 func _set_portal_labels(on: bool) -> void:
