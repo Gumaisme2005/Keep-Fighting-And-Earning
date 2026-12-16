@@ -1,10 +1,10 @@
 extends Node
 ## Cutscene mở màn của Skeleton King (chạy mỗi lần bước vào đấu trường, ~6.4 giây, không bỏ qua):
-##   1. Cổng đóng, nhân vật bị khoá điều khiển, tự bước thêm vài bước vào phòng; camera lùi ra toàn đấu trường.
+##   1. Cổng đóng, HUD ẩn đi, nhân vật bị khoá điều khiển, tự bước thêm vài bước vào phòng; camera quay cận.
 ##   2. Nhân vật thắc mắc (bong bóng thoại): sao chỗ tường này lại bị mất một mảng?
 ##   3. Mặt đất rung, hai đốm mắt hồng loé lên trong bóng tối, King hiện dần từ bóng tối rồi sáng rõ.
 ##   4. King đập tay xuống tường: rung mạnh, nhân vật giật mình lùi lại ("C-cái gì thế kia?!").
-##   5. Trả quyền điều khiển, King thức dậy (pha lê, thanh máu, banner) và trận đấu bắt đầu.
+##   5. HUD hiện lại, trả quyền điều khiển, King thức dậy (pha lê, thanh máu, banner) và trận đấu bắt đầu.
 ##
 ## Mọi bước chạy theo _physics_process của King (step(delta) với delta vật lý cố định) và nhân vật bị tắt xử lý
 ## vật lý trong lúc cutscene, nên khung hình không được ghi / không bị đọc: Combat Replay vẫn khớp từng khung.
@@ -53,6 +53,7 @@ var _hero_back_from := Vector2.ZERO
 var _hero_back_to := Vector2.ZERO
 var _back_start := -1.0
 var _hero_state: Dictionary = {}
+var _hidden_ui: Array[Dictionary] = []   # HUD bị ẩn trong lúc cutscene: {ref, visible, unhandled}
 
 func _init(boss: Node2D, player: Node2D) -> void:
 	name = "SkeletonKingIntro"
@@ -112,6 +113,7 @@ func _once(key: String, at: float) -> bool:
 
 func _begin() -> void:
 	_freeze_hero()
+	_hide_hud()
 	layer = CanvasLayer.new()
 	layer.name = "SkeletonKingIntroLayer"
 	layer.layer = 2
@@ -207,6 +209,7 @@ func _finish() -> void:
 	_set_bars(0.0)
 	if is_instance_valid(layer):
 		layer.queue_free()
+	_restore_hud()
 	_unfreeze_hero()
 	finished.emit()
 
@@ -214,7 +217,36 @@ func _finish() -> void:
 func _exit_tree() -> void:
 	if not done:
 		done = true
+		_restore_hud()
 		_unfreeze_hero()
+
+# ------------------------------------------------------------------ HUD
+## Ẩn toàn bộ HUD trong lúc cutscene: GameUI (máu, seed, xu, hotbar, nhãn kỹ năng, bản đồ, banner...) và
+## các HUD riêng của nhân vật (vd. túi bảo bối của Doraemon). Phím tắt của GameUI (túi đồ, bỏ đồ, bản đồ...)
+## cũng tạm tắt. Menu tạm dừng nằm ở lớp khác nên vẫn dùng được.
+func _hide_hud() -> void:
+	var layers: Array = []
+	for n in get_tree().get_nodes_in_group("game_ui"):
+		if n is CanvasLayer:
+			layers.append(n)
+	if is_instance_valid(hero):
+		for n in hero.find_children("*", "CanvasLayer", true, false):
+			layers.append(n)
+	for l in layers:
+		var cl := l as CanvasLayer
+		if cl == layer or not cl.visible or _hidden_ui.any(func(r): return r.ref.get_ref() == cl):
+			continue
+		_hidden_ui.append({"ref": weakref(cl), "visible": cl.visible, "unhandled": cl.is_processing_unhandled_input()})
+		cl.visible = false
+		cl.set_process_unhandled_input(false)
+
+func _restore_hud() -> void:
+	for r in _hidden_ui:
+		var cl = r.ref.get_ref()
+		if is_instance_valid(cl):
+			cl.visible = bool(r.visible)
+			cl.set_process_unhandled_input(bool(r.unhandled))
+	_hidden_ui.clear()
 
 # ------------------------------------------------------------------ hero
 func _freeze_hero() -> void:
