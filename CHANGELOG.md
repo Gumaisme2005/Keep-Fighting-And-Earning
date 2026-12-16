@@ -4,6 +4,22 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-13] — Cutscene Mở Màn Skeleton King: Chỗ Tường Bị Mất
+
+- **Chỗ tường bị mất** (`skeleton_king_wall_gap.gd`): một mảng tường Bắc rộng 14 ô ngay sau lưng King bị vỡ, để lộ khoảng tối phía sau. Mép vỡ lởm chởm, bóng tối tràn xuống mép sàn, vài mẩu gạch vụn. Chỉ là hình vẽ: ô tường và va chạm giữ nguyên. Nếu hành lang đi vào phòng qua tường Bắc ở đó thì các ô cửa được để nguyên.
+- **King ẩn trong bóng tối** cho tới khi có người bước vào (trước đây đứng sẵn, màu tối).
+- **Cutscene** (`skeleton_king_intro.gd`, 6.5 giây, chạy mỗi lần vào đấu trường, không bỏ qua):
+  1. Cổng đóng, nhân vật bị khoá điều khiển và tự bước thêm vài bước vào phòng; camera quay cận nhân vật và chỗ tường mất; hai thanh đen điện ảnh trên / dưới màn hình.
+  2. Bong bóng thoại kiểu pixel: "Hửm...? Sao chỗ tường này lại bị mất một mảng?"
+  3. Camera lùi ra toàn đấu trường, mặt đất rung, hai đốm mắt hồng loé lên trong bóng tối, King hiện dần (bóng đen → sáng rõ), đèn đấu trường bật.
+  4. King đập hai tay xuống tường (không bắn sóng laser): rung mạnh, nhân vật giật mình lùi lại: "C-cái gì thế kia?!"
+  5. Trả quyền điều khiển, King thức dậy: pha lê, thanh máu boss, banner "THE SKELETON KING RISES" (thanh máu và banner chung "BOSS CHIEFTAIN EMERGES" không hiện sớm nữa).
+- **Combat Replay vẫn khớp**: cutscene chạy theo khung vật lý với độ dài cố định, nhân vật tắt xử lý vật lý nên không ghi / không đọc khung nào trong lúc cutscene. Lớp chữ / thanh đen ẩn khi tạm dừng game.
+- **Bong bóng thoại dùng lại được**: `Scene/UI/SpeechBubble.gd` (khung pixel trắng viền xanh đậm, đuôi bậc thang, chữ gõ dần, luôn bám theo đầu nhân vật, tự lật đuôi khi sát mép phải màn hình).
+- **Kiểm thử**: `test_skeleton_king` **36/36** (thêm SK-INTRO-01 → 14: chỗ tường mất, King ẩn, cổng đóng, nhân vật bị khoá, tự bước vào, câu thoại, camera cận, King hiện dần với mắt sáng, đập tay không bắn laser, nhân vật lùi lại, đúng 6.5 s, trả điều khiển, thanh máu hiện đúng 1 lần, không khung replay nào bị ghi, dọn lớp phủ). Các bộ khác vẫn PASS: `test_enemy_floor_balance` 1054, `test_equipment_loot_perk_balance` 431, `test_descent_portal` 36, `test_issue75_acceptance` 61, `test_issue75_progression_balance` 42368, `test_bug_bash_regressions` 43, `test_coins` 38, `test_dungeon_generator_unit` 28.
+
+---
+
 ## [2026-12-13] — Chuyển Ô Nhập Seed Vào SETTINGS (Seed Ngẫu Nhiên / Seed Tự Chọn)
 
 - **Menu chính** (`Menu/main menu/main_menu.gd`): bỏ khung "THE PALANTÍR — DUNGEON SEED" (ô nhập seed + Random + Save) khỏi menu. Thêm nút **SETTINGS** phía trên QUIT GAME.
