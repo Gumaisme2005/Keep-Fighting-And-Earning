@@ -1,0 +1,17 @@
+NHÂN VẬT CUTSCENE — CINDERA & GROUNDBREAKER
+============================================
+
+Dùng trong cutscene hội thoại sau boss tầng 3 (Scene/Cutscene/villain_meeting_cutscene.gd).
+
+Cindera/boss_cindera_idle_strip.png         12 khung 130x130 (đứng)
+Cindera/boss_cindera_run_strip.png           8 khung 130x130 (di chuyển)
+Groundbreaker/f1_groundbreaker_idle_strip.png 18 khung 140x140 (đứng)
+Groundbreaker/f1_groundbreaker_run_strip.png   6 khung 140x140 (đi vào từ hành lang)
+
+Nguồn: Duelyst — Counterplay Games, phát hành mã nguồn và toàn bộ hình ảnh dưới giấy phép
+Creative Commons Zero v1.0 Universal (CC0 1.0) qua dự án OpenDuelyst:
+  https://github.com/open-duelyst/duelyst
+  https://creativecommons.org/publicdomain/zero/1.0/
+Unit gốc: "boss_cindera" (Cindera) và "f1_groundbreaker" (Groundbreaker).
+
+CC0 không bắt buộc ghi nguồn; ghi lại ở đây để nhóm biết xuất xứ. Dải ảnh được giữ nguyên, không chỉnh sửa.
