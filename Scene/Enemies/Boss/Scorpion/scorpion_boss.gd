@@ -1,8 +1,9 @@
 extends CharacterBody2D
-## CHIMERA SCORPION - mini boss của một phòng chiến đấu mỗi tầng (từ tầng 2, chọn theo seed).
+## CHIMERA SCORPION - boss cuối tầng, chọn ngẫu nhiên theo seed cùng Necromancer / Orc Rider
+## (DungeonSpawner.floor_boss_id; tầng chia hết cho 3 vẫn là Skeleton King).
 ##
-## Trước khi có người vào phòng chỉ thấy một cái hố tối giữa phòng. Cổng đóng thì bọ cạp trồi lên từ hố
-## (vòng băng gây sát thương quanh hố), hiện thanh máu boss, rồi cứ ~9 giây đổi sang một dạng khác
+## Trước khi có người vào phòng boss chỉ thấy một cái hố tối giữa phòng. Cổng đóng thì bọ cạp trồi lên từ hố
+## (vòng băng gây sát thương quanh hố), rồi cứ ~9 giây đổi sang một dạng khác
 ## (dưới 50% máu: ~6.5 giây, nghỉ giữa các đòn ngắn hơn, đòn mạnh hơn). Giữa các đòn nó bò vòng quanh
 ## người chơi ở khoảng cách riêng của từng dạng, thỉnh thoảng đổi chiều. Mỗi dạng có 2 đòn:
 ##   HƯ KHÔNG (tím)  burrow: chui xuống hố, vết đất bám theo người chơi rồi trồi lên ngay dưới chân
@@ -19,12 +20,11 @@ extends CharacterBody2D
 signal boss_hp_changed(current_hp: int, max_hp: int, phase: int, boss_name: String)
 
 const FloorBalance = preload("res://Scene/Balance/EnemyFloorBalance.gd")
+const BalanceData = preload("res://Scene/BalanceConfig.gd")
 const Hazard = preload("res://Scene/Enemies/Boss/Scorpion/scorpion_hazard.gd")
 
 const BOSS_NAME := "CHIMERA SCORPION — TERROR OF THE DEEP VAULTS"
 const REWARD_KEY := "scorpion"
-const BASE_HP := 34              # máu theo tầng như boss (FloorBalance.health), ~3/4 boss cuối tầng
-const BASE_DAMAGE := 2
 const SHEET_DIR := "res://Assets/Character/Scorpion/scorpion_"
 const FRAME := 120
 const COLS := 8
@@ -44,8 +44,6 @@ const FORM_TIME_ENRAGED := 6.5
 const ACTION_GAP := 1.9          # giữa hai đòn: bò quanh người chơi
 const ACTION_GAP_ENRAGED := 1.2
 const ENRAGE_RATIO := 0.5
-const MOVE_SPEED := 52.0
-const MOVE_SPEED_ENRAGED := 68.0
 ## khoảng cách bọ cạp muốn giữ với người chơi ở từng dạng (bò vòng quanh ở khoảng đó)
 const PREFERRED_RANGE := {Form.VOID: 104.0, Form.POISON: 84.0, Form.EARTH: 80.0, Form.BLOOD: 56.0}
 const TRANSFORM_TIME := 0.8
@@ -65,7 +63,9 @@ var combat_floor := 2
 
 var max_hp := 60
 var hp := 60
-var damage := BASE_DAMAGE
+var damage := 2
+var move_speed := 52.0           # từ Scene/Balance/Bosses/scorpion.tres
+var move_speed_enraged := 68.0
 var armor_piercing := 0.0
 var is_active := false           # RoomManager.lock_room() bật lên
 var is_dead := false
@@ -156,9 +156,12 @@ static func build_sprite_frames() -> SpriteFrames:
 	return frames
 
 func _ready() -> void:
-	max_hp = FloorBalance.health(BASE_HP, combat_floor, true)
+	var cfg: Dictionary = BalanceData.get_boss_stats(REWARD_KEY)
+	max_hp = FloorBalance.health(int(cfg.get("hp", 50)), combat_floor, true)
 	hp = max_hp
-	damage = BASE_DAMAGE + FloorBalance.damage_bonus(combat_floor)
+	damage = int(cfg.get("damage", 2)) + FloorBalance.damage_bonus(combat_floor)
+	move_speed = float(cfg.get("speed", move_speed))
+	move_speed_enraged = float(cfg.get("speed_enraged", move_speed_enraged))
 	armor_piercing = FloorBalance.penetration(combat_floor)
 	var seed_str := "SCORPION"
 	if get_node_or_null("/root/GameManager") != null:
@@ -241,11 +244,8 @@ func _awaken() -> void:
 	awakened = true
 	_start("emerge")
 	_play("emerge")
-	if is_instance_valid(tilemap) and tilemap.has_signal("boss_spawned"):
-		tilemap.boss_spawned.emit(self)
+	# thanh máu boss và banner "BOSS CHIEFTAIN EMERGES" do phòng boss bật khi đóng cổng (như Necromancer / Orc Rider)
 	_emit_hp()
-	if get_tree():
-		get_tree().call_group("game_ui", "show_banner", "A CHIMERA SCORPION BURSTS FROM THE PIT!", FORM_INFO[Form.VOID].color)
 
 # ------------------------------------------------------------------ idle / choosing
 func _step_idle(delta: float) -> void:
@@ -289,7 +289,7 @@ func _roam_velocity(hero_pos: Vector2, delta: float) -> Vector2:
 		dir += (inside - global_position).normalized() * 1.2
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	return dir * (MOVE_SPEED_ENRAGED if enraged else MOVE_SPEED)
+	return dir * (move_speed_enraged if enraged else move_speed)
 
 ## Nhún nhẹ theo bước chân khi đang bò (hoạt ảnh đứng của bọ cạp vốn đã cử động chân).
 func _walk_bob(delta: float) -> void:
