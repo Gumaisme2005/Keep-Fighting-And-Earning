@@ -165,6 +165,10 @@ func test_spawner_and_density() -> void:
 								check(planned_modifier.is_empty(), "Armored Orc excluded from Elite plan: " + label)
 							if not planned_modifier.is_empty():
 								trace.append(["ELITE-SPAWN", seed_text, floor_number, room_index, spawn_index, e.enemy_balance_id, planned_modifier, expected, expected_speed, e.hp, e.max_hp, e.speed, e.damage])
+						elif e.get_script() == gen.SCORPION_SCRIPT:
+							# mini boss Chimera Scorpion (1 phòng chiến đấu mỗi tầng từ tầng 2): máu theo tầng như boss
+							check(floor_number >= gen.SCORPION_MIN_FLOOR and e.hp == RULES.health(e.BASE_HP, floor_number, true)
+								and e.damage == e.BASE_DAMAGE + BONUSES[floor_number - 1], "Mini boss scorpion scales with the floor")
 						else:
 							var id := "skeleton_king" if floor_number % 3 == 0 else ("necromancer" if floor_number % 2 == 1 else "orc_rider")
 							check(e.hp == RULES.health(BalanceConfig.get_boss_resource(id).hp, floor_number, true), "Boss schedule and initialized HP: " + id)
