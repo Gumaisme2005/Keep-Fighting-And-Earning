@@ -259,7 +259,8 @@ static var COIN_REWARDS: Dictionary = {
 	"armored_orc": [5, 7],
 	"necromancer": [30, 40],
 	"orc_rider": [35, 45],
-	"skeleton_king": [50, 65]
+	"skeleton_king": [50, 65],
+	"scorpion": [18, 24]          # mini boss Chimera Scorpion (1 phòng mỗi tầng từ tầng 2)
 }
 const COIN_DEFAULT_REWARD: Array = [1, 2]
 const COIN_SUMMONED_REWARD: int = 1   # lính do boss triệu hồi chỉ rơi 1 xu (chống farm)
