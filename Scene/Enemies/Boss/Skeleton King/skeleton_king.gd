@@ -10,6 +10,11 @@ extends Node2D
 ##              (enraged: a full grid, or two shifted vertical volleys).
 ##   • Cast  -> SUMMON: calls the dungeon's existing enemies into the arena.
 ## Below 50% HP he becomes enraged: faster, more crystals, harsher patterns.
+##
+## Intro cutscene (skeleton_king_intro.gd): until the arena seals he hides in the
+## darkness behind a missing chunk of the top wall (skeleton_king_wall_gap.gd).
+## Entering plays a fixed-length cutscene (hero wonders about the wall, the King
+## emerges and slams, the hero steps back) before he awakens and the fight starts.
 
 signal boss_hp_changed(current_hp: int, max_hp: int, phase: int, boss_name: String)
 
@@ -20,6 +25,8 @@ const BalanceData = preload("res://Scene/BalanceConfig.gd")
 const Crystal = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_crystal.gd")
 const LaserVolley = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_laser.gd")
 const Atmosphere = preload("res://Scene/Map/dungeon_atmosphere.gd")
+const IntroScript = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_intro.gd")
+const WallGap = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_wall_gap.gd")
 
 const BOSS_NAME: String = "SKELETON KING — LORD OF THE BARROW-DOWNS"
 const SPRITE_DIR := "res://Assets/Character/Skeleton King/"
@@ -42,6 +49,8 @@ const HUD_TOP_MARGIN := 24.0   # screen px kept for the boss HP bar
 const HUD_BOTTOM_MARGIN := 104.0 # screen px kept for the hotbar / skill labels
 const BODY_WIDTH_PX := 430.0   # painted body width inside a 444px frame
 const ANCHOR_DEPTH := 16.0     # node sits one tile below the top wall line
+const EYE_CENTER_FRAME := Vector2(221.5, 99.0) # between the eye sockets, in a 444x348 frame
+const EYE_SPREAD_FRAME := 14.5
 
 # Wiring (set by the dungeon generator before add_child)
 var tilemap: TileMap
@@ -95,6 +104,12 @@ var shake_left: float = 0.0
 var arena_camera: Camera2D
 var player_camera: Camera2D
 var arena_light: PointLight2D
+
+# Intro cutscene (plays every time the arena seals; tests can turn it off before add_child)
+var intro_enabled: bool = true
+var intro_played: bool = false
+var intro: Node = null
+var wall_gap: Node2D
 
 static var _frames_cache: SpriteFrames
 
@@ -157,7 +172,12 @@ func _ready() -> void:
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	sprite.material = unshaded
-	sprite.modulate = Color(0.42, 0.42, 0.5) # dormant until the arena seals
+	# Hidden in the darkness behind the missing wall until the intro calls him out
+	# (without the intro: dormant and dim until the arena seals, as before).
+	sprite.modulate = Color(0, 0, 0, 0) if intro_enabled else Color(0.42, 0.42, 0.5)
+	wall_gap = WallGap.new()
+	wall_gap.open_columns = _top_door_columns()
+	add_child(wall_gap)
 	add_child(sprite)
 	_play("idle")
 
@@ -178,6 +198,8 @@ func _physics_process(delta: float) -> void:
 	if is_dead or not is_active:
 		return
 	if not awakened:
+		if _run_intro(delta):
+			return
 		_awaken()
 	_prune_lists()
 	_update_crystals(delta)
@@ -202,6 +224,83 @@ func _awaken() -> void:
 	_emit_hp()
 	if get_tree():
 		get_tree().call_group("game_ui", "show_banner", "THE SKELETON KING RISES — SHATTER HIS SOUL CRYSTALS!", Color(0.9, 0.45, 1.0))
+
+## Local left edges of corridor openings in the arena's top wall (kept visible by the wall gap).
+func _top_door_columns() -> Array[float]:
+	var cols: Array[float] = []
+	if not is_instance_valid(tilemap) or room_rect.size == Vector2i.ZERO:
+		return cols
+	var layer: int = int(tilemap.get("LAYER_FLOOR")) if tilemap.get("LAYER_FLOOR") != null else 0
+	var floor_coord = tilemap.get("FLOOR_COORD")
+	var y := room_rect.position.y - 1
+	for x in range(room_rect.position.x, room_rect.end.x):
+		var cell := Vector2i(x, y)
+		if tilemap.get_cell_source_id(layer, cell) != -1 and (floor_coord == null or tilemap.get_cell_atlas_coords(layer, cell) == floor_coord):
+			cols.append(x * TILE - position.x)
+	return cols
+
+## True while the intro cutscene is still playing (the fight waits for it).
+func _run_intro(delta: float) -> bool:
+	if not intro_enabled or intro_played:
+		return false
+	if intro == null:
+		var hero: Node2D = _intro_hero()
+		if hero == null:
+			intro_played = true
+			_announce_boss()
+			return false
+		intro = IntroScript.new(self, hero)
+		add_child(intro)
+	if intro.step(delta):
+		intro_played = true
+		intro.queue_free()
+		intro = null
+		_announce_boss()
+		return false
+	return true
+
+## The HUD boss bar waits for the intro (the generator skipped boss_spawned on entry).
+func _announce_boss() -> void:
+	if is_instance_valid(tilemap) and tilemap.has_signal("boss_spawned"):
+		tilemap.boss_spawned.emit(self)
+
+func _intro_hero() -> Node2D:
+	if not is_instance_valid(tilemap) or not tilemap.has_method("_resolve_player_node"):
+		return null
+	var hero: Node2D = tilemap._resolve_player_node()
+	if not is_instance_valid(hero) or not hero.is_inside_tree() or hero.get("is_dead") == true:
+		return null
+	return hero
+
+## RoomManager skips its generic boss banner when the boss introduces itself.
+func has_intro_cutscene() -> bool:
+	return intro_enabled and not intro_played and not awakened
+
+func is_intro_playing() -> bool:
+	return intro != null
+
+## Intro camera: first a close shot on the hero and the missing wall, later pulled back to the arena.
+func setup_intro_camera(hero_point: Vector2) -> void:
+	_setup_arena_camera(_focus_view(hero_point, global_position + Vector2(0, -2.0 * TILE)))
+
+func intro_camera_to_arena(duration: float) -> void:
+	_tween_camera(_arena_view(), duration)
+
+func setup_intro_light() -> void:
+	_setup_arena_light()
+
+## Intro beat: fists slam the wall (no shockwave); the impact frame tells the intro.
+func play_intro_slam() -> void:
+	action = ""
+	_play("slam")
+
+## Point between the King's eyes (local to the King) and half the distance between them.
+func get_eye_local_center() -> Vector2:
+	var s := get_sprite_scale()
+	return sprite.position + (EYE_CENTER_FRAME - FRAME_SIZE * 0.5) * s
+
+func get_eye_spread() -> float:
+	return EYE_SPREAD_FRAME * get_sprite_scale()
 
 func _start_next_action() -> void:
 	action_count += 1
@@ -265,6 +364,10 @@ func _step_anim(delta: float) -> void:
 		_set_frame(frame)
 
 func _on_anim_frame(frame: int) -> void:
+	if intro != null:
+		if anim_name == "slam" and frame >= SLAM_IMPACT_FRAME:
+			intro.on_slam_impact()
+		return
 	if event_fired or is_dead:
 		return
 	if anim_name == "slam" and action == "slam" and frame >= SLAM_IMPACT_FRAME:
@@ -279,6 +382,9 @@ func _on_anim_frame(frame: int) -> void:
 			_summon_minions()
 
 func _on_anim_finished(anim: String) -> void:
+	if intro != null and anim != "death":
+		_play(_idle_anim())
+		return
 	match anim:
 		"death":
 			anim_name = ""
@@ -583,9 +689,8 @@ func _prune_lists() -> void:
 				list.remove_at(i)
 
 # ------------------------------------------------------------------ camera / fx
-func _setup_arena_camera() -> void:
-	if not is_instance_valid(tilemap) or not is_inside_tree():
-		return
+## Whole arena + King framing: [global centre, zoom].
+func _arena_view() -> Array:
 	var left := room_rect.position.x * TILE - TILE
 	var right := room_rect.end.x * TILE + TILE
 	var top := get_top_local_y() - 8.0
@@ -594,12 +699,35 @@ func _setup_arena_camera() -> void:
 	var view := get_viewport_rect().size
 	var usable := Vector2(view.x, maxf(120.0, view.y - HUD_TOP_MARGIN - HUD_BOTTOM_MARGIN))
 	var zoom := minf(usable.x / area.x, usable.y / area.y)
+	# Shift so the arena is centred in the space between the HUD bars.
+	var hud_shift := (HUD_BOTTOM_MARGIN - HUD_TOP_MARGIN) * 0.5 / zoom
+	return [tilemap.to_global(Vector2((left + right) * 0.5, (top + bottom) * 0.5 + hud_shift)), zoom]
+
+## Closer framing that keeps both global points (and a margin) on screen, never wider than the arena view.
+func _focus_view(a: Vector2, b: Vector2) -> Array:
+	var view := get_viewport_rect().size
+	var span := (a - b).abs() + Vector2(220.0, 150.0)
+	var usable := Vector2(view.x, maxf(120.0, view.y - HUD_TOP_MARGIN - HUD_BOTTOM_MARGIN))
+	var zoom := clampf(minf(usable.x / span.x, usable.y / span.y), float(_arena_view()[1]), 2.2)
+	var hud_shift := (HUD_BOTTOM_MARGIN - HUD_TOP_MARGIN) * 0.5 / zoom
+	return [(a + b) * 0.5 + Vector2(0, hud_shift), zoom]
+
+func _tween_camera(view: Array, duration: float) -> void:
+	if not is_instance_valid(arena_camera):
+		return
+	var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(arena_camera, "global_position", view[0], duration)
+	tween.tween_property(arena_camera, "zoom", Vector2(view[1], view[1]), duration)
+
+func _setup_arena_camera(first_view: Array = []) -> void:
+	if not is_instance_valid(tilemap) or not is_inside_tree() or is_instance_valid(arena_camera):
+		return
+	var arena: Array = _arena_view()
+	var target: Vector2 = arena[0]
+	var zoom: float = arena[1]
 	arena_camera = Camera2D.new()
 	arena_camera.name = "SkeletonKingArenaCamera"
 	tilemap.add_child(arena_camera)
-	# Shift so the arena is centred in the space between the HUD bars.
-	var hud_shift := (HUD_BOTTOM_MARGIN - HUD_TOP_MARGIN) * 0.5 / zoom
-	var target := tilemap.to_global(Vector2((left + right) * 0.5, (top + bottom) * 0.5 + hud_shift))
 	var player: Node2D = tilemap._resolve_player_node() if tilemap.has_method("_resolve_player_node") else null
 	if is_instance_valid(player):
 		player_camera = player.get_node_or_null("Camera2D") as Camera2D
@@ -610,9 +738,7 @@ func _setup_arena_camera() -> void:
 		arena_camera.global_position = target
 		arena_camera.zoom = Vector2(zoom, zoom)
 	arena_camera.make_current()
-	var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(arena_camera, "global_position", target, 0.9)
-	tween.tween_property(arena_camera, "zoom", Vector2(zoom, zoom), 0.9)
+	_tween_camera(arena if first_view.is_empty() else first_view, 0.9)
 
 func _restore_camera() -> void:
 	if is_instance_valid(player_camera):
@@ -626,7 +752,7 @@ func _exit_tree() -> void:
 		_restore_camera()
 
 func _setup_arena_light() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or is_instance_valid(arena_light):
 		return
 	arena_light = PointLight2D.new()
 	arena_light.texture = Atmosphere.get_radial_light_texture()
