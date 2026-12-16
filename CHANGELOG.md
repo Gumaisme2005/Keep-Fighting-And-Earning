@@ -7,7 +7,9 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 ## [2026-12-14] — Mini Boss Mới: Chimera Scorpion (Bọ Cạp 4 Dạng)
 
 - **Ở đâu**: từ tầng 2, mỗi tầng có đúng **1 phòng chiến đấu** là phòng của bọ cạp, thay cho nhóm quái thường của phòng đó. Phòng được chọn theo seed của run + tầng (trong nửa số phòng chiến đấu rộng nhất; không bao giờ là phòng đầu, phòng kho báu hay phòng boss), dùng RNG riêng nên bản đồ và quái các phòng khác không đổi (`DungeonSpawner.pick_scorpion_room`).
-- **Xuất hiện**: trước khi vào phòng chỉ thấy một cái hố tối (không đánh được). Cổng đóng thì bọ cạp trồi lên từ hố kèm vòng băng gây sát thương quanh hố, hiện **thanh máu boss** như Warg Rider / Necromancer: "CHIMERA SCORPION — <DẠNG> FORM", banner "CHIMERA SCORPION — TERROR OF THE DEEP VAULTS".
+- **Phòng trống như phòng boss**: phòng bọ cạp được dọn sạch cột đá, cụm đồ trang trí và bẫy gai (`DungeonPainter.clear_mini_boss_arena`, chỉ đụng tới ô trong phòng đó). Khóa phòng thì hiện banner riêng của bọ cạp thay cho "GATES SEALED — VANQUISH THE HORDE!".
+- **Xuất hiện**: trước khi vào phòng chỉ thấy một cái hố tối (không đánh được). Cổng đóng thì bọ cạp trồi lên từ hố kèm vòng băng gây sát thương quanh hố, hiện **thanh máu boss** như Warg Rider / Necromancer ("CHIMERA SCORPION — <DẠNG> FORM") và banner "A CHIMERA SCORPION BURSTS FROM THE PIT!".
+- **Luôn di chuyển**: giữa các đòn, bọ cạp bò vòng quanh người chơi ở khoảng cách riêng của từng dạng (MÁU áp sát, ĐỘC / ĐẤT tầm trung, HƯ KHÔNG đứng xa), thỉnh thoảng đổi chiều, đụng tường thì quay lại, không bò ra khỏi phòng; nhún nhẹ theo bước chân. Tốc độ 52 (cuồng nộ 68).
 - **Kỹ năng đổi dạng**: cứ ~9 giây (dưới 50% máu: ~6.5 giây) bọ cạp loé sáng rồi đổi sang dạng khác; tên dạng trên thanh máu và ánh sáng quanh nó đổi màu theo. Mỗi dạng có 2 đòn riêng, đòn nào cũng có vùng / đường đỏ báo trước:
   - **VOID** (tím): *Chui đất* - lặn xuống hố, vết đất bám theo người chơi rồi trồi lên ngay dưới chân; *Cầu hư không* - bắn một vòng cầu ra mọi hướng (đụng tường thì vỡ).
   - **VENOM** (xanh lá): *Phun độc* - 3 cục độc rơi thành vũng, đứng trong vũng mất máu theo nhịp; *Chích đuôi* - đâm thẳng về phía người chơi ở gần.
@@ -18,7 +20,7 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 - **Combat Replay khớp**: mọi đòn, thời gian đổi dạng và hoạt ảnh chạy theo khung vật lý (không Timer / Tween), RNG theo seed run + tầng.
 - **Hình ảnh**: `Assets/Character/Scorpion/` - 7 sprite sheet (lưới 8 cột, khung 120x120, 10 khung/giây) cắt từ ảnh xem trước của gói **"Giant Boss Pack 10 – Void Scorpion" (Pozac, itch.io, trả phí)**. ⚠ Phải mua gói và thay bằng file gốc trước khi phát hành (xem `CREDITS.txt`).
 - **Mã**: `Scene/Enemies/Boss/Scorpion/scorpion_boss.gd` (bọ cạp, dựng hoàn toàn bằng code), `scorpion_hazard.gd` (vùng báo trước, vũng độc, vòng chấn động, đá rơi, cầu hư không).
-- **Kiểm thử**: bộ mới `test_scorpion` **26/26** (SC-01 → 25 + SC-99: không có ở tầng 1, chọn phòng ổn định theo seed, thay quái thường, chỉ số theo tầng, hố trước khi vào, trồi lên + thanh máu, đổi dạng, từng đòn trúng khi đứng yên và trượt khi né, dưới đất không bị đánh, cuồng nộ, chết + mở cửa + rơi xu / đồ, cùng seed thì 20 giây giống hệt nhau, file save thật không bị đụng). Đã thêm vào `run_tests.bat` (bước 7/30). `test_enemy_floor_balance` kiểm thêm máu / sát thương của bọ cạp.
+- **Kiểm thử**: bộ mới `test_scorpion` **29/29** (SC-01 → 28 + SC-99: phòng trống không cột / đồ trang trí / bẫy (20 tầng thử + tầng thật), banner riêng, bò quanh người chơi chứ không đứng yên, không có ở tầng 1, chọn phòng ổn định theo seed, thay quái thường, chỉ số theo tầng, hố trước khi vào, trồi lên + thanh máu, đổi dạng, từng đòn trúng khi đứng yên và trượt khi né, dưới đất không bị đánh, cuồng nộ, chết + mở cửa + rơi xu / đồ, cùng seed thì 20 giây giống hệt nhau, file save thật không bị đụng). Đã thêm vào `run_tests.bat` (bước 7/30). `test_enemy_floor_balance` kiểm thêm máu / sát thương của bọ cạp.
 
 ---
 
