@@ -16,11 +16,13 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
   6. Câu cuối xong: màn hình tối, trả nhân vật / HUD, xuống tầng 4 như bình thường.
 - **Điều khiển**: Space / Enter / E / chuột trái - hiện hết câu đang gõ, bấm lần nữa sang câu sau (câu đầu của Groundbreaker chờ hắn đi vào chỗ). ESC - bỏ qua cả đoạn.
 - **Replay không lệch**: game tạm dừng suốt cutscene (cutscene chạy với `PROCESS_MODE_ALWAYS`), nên dù đọc nhanh hay chậm cũng không có khung vật lý nào trôi qua.
+- **Phông nền vẫn sống**: đuốc, linh hồn xanh (`DungeonAtmosphere`) và vòng xoáy của cổng vẫn chuyển động trong lúc game tạm dừng (chỉ là hình ảnh, chạy theo đồng hồ thật).
+- **Sân khấu gọn**: đồ rơi (`world_items`), xu (`coin_pickups`) và những gì nhân vật để lại trên sàn (đòn đánh, triệu hồi...) được ẩn trong lúc cutscene; rương boss vẫn giữ. Xuống tầng thì chúng vốn bị dọn.
 - **Lời thoại** nằm ở đầu `villain_meeting_cutscene.gd` (`LINES`), sửa trực tiếp được. So với bản kịch bản: sửa lỗi gõ "người" → "ngươi" (khi gọi đối phương), "nội dậy" → "nổi dậy", "Hãy vấn đề chính đi" → "Hãy vào vấn đề chính đi", "người phụ đó" → "người phụ nữ đó", "tiên chi" → "tiên tri", thêm dấu câu.
 - **Hình nhân vật**: `Assets/Character/Cutscene/` (dải ảnh đứng + đi của Cindera và Groundbreaker, giữ nguyên), từ Duelyst / OpenDuelyst của Counterplay Games, giấy phép CC0 1.0 (xem `CREDITS.txt`).
 - **Dùng lại được**: `CutsceneActor.gd` (nhân vật cutscene dựng từ dải ảnh, đi theo đường), `CutsceneUtil.gd` (ẩn / hiện HUD; cutscene Skeleton King cũng dùng), `SpeechBubble.gd` thêm bong bóng suy nghĩ, thẻ tên, tam giác "bấm để tiếp".
 - **Chỗ tường bị mất** của Skeleton King giờ vẫn còn sau khi King chết (trước đây biến mất cùng King).
-- **Kiểm thử**: `test_skeleton_king` **56/56** (thêm SK-17b, SK-STORY-01 → 17: không chạy khi replay / tầng khác / lần 2, tạm dừng game, ẩn HUD + chữ cổng, nhân vật vào cổng, Cindera nghĩ thầm, bấm lần 1 hiện hết câu, Groundbreaker đi vào và chặn sang câu khi đang đi, đứng đúng chỗ và quay mặt nhau, đủ 16 câu đúng thứ tự đúng người nói, không khung replay nào trôi qua, xuống tầng 4 và dọn sạch, ESC bỏ qua). `test_descent_portal` 36/36 và các bộ khác vẫn PASS.
+- **Kiểm thử**: `test_skeleton_king` **57/57** (thêm SK-17b, SK-STORY-01 → 17 và 05b - đồ rơi bị ẩn, phông nền vẫn chạy khi tạm dừng; không chạy khi replay / tầng khác / lần 2, tạm dừng game, ẩn HUD + chữ cổng, nhân vật vào cổng, Cindera nghĩ thầm, bấm lần 1 hiện hết câu, Groundbreaker đi vào và chặn sang câu khi đang đi, đứng đúng chỗ và quay mặt nhau, đủ 16 câu đúng thứ tự đúng người nói, không khung replay nào trôi qua, xuống tầng 4 và dọn sạch, ESC bỏ qua). `test_descent_portal` 36/36 và các bộ khác vẫn PASS.
 
 ---
 
