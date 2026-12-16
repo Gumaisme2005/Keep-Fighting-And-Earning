@@ -270,7 +270,8 @@ func notify_room_entered(room_idx: int, is_boss: bool = false) -> void:
 		elif r_type == RoomType.TREASURE:
 			AudioManager.play_bgm("town")
 	if is_boss:
-		if is_instance_valid(active_boss):
+		# Boss có cutscene mở màn (Skeleton King) tự báo thanh máu khi cutscene xong
+		if is_instance_valid(active_boss) and not (active_boss.has_method("has_intro_cutscene") and active_boss.has_intro_cutscene()):
 			boss_spawned.emit(active_boss)
 	room_state_changed.emit()
 
