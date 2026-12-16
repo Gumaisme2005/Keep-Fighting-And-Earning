@@ -48,6 +48,9 @@ func _test_room_selection() -> void:
 	var ok_pick := true
 	var ok_stable := true
 	var ok_rng := true
+	var ok_arena := true
+	var arena_detail := ""
+	var others_dressed := 0
 	for seed_text in ["ALOALO1234", "SC-A", "SC-B", "SC-C"]:
 		for lv in range(1, 7):
 			var gen := _make_gen(seed_text, lv)
@@ -61,10 +64,36 @@ func _test_room_selection() -> void:
 				ok_pick = ok_pick and pick > 0 and gen.room_types[pick] == gen.RoomType.COMBAT and pick != gen.skeleton_king_room_index \
 					and not (gen.planned_enemy_spawns[pick] as Array).is_empty()
 				ok_stable = ok_stable and Spawner.pick_scorpion_room(gen) == pick
+				gen.Painter.clear_mini_boss_arena(gen, pick)        # như lúc dựng tầng
+				var problem := _arena_problem(gen, pick)
+				if problem != "":
+					ok_arena = false
+					arena_detail = "%s floor %d: %s" % [seed_text, lv, problem]
+				for i in range(1, gen.generated_rooms.size()):
+					if i != pick and gen.room_types[i] == gen.RoomType.COMBAT and _arena_problem(gen, i) != "":
+						others_dressed += 1
 			gen.get_parent().free()
 	_check(ok_floor1, "SC-01: No scorpion on floor 1")
 	_check(ok_pick, "SC-02: From floor 2, one combat room per floor is picked (never the start, treasure or boss room)")
-	_check(ok_stable and ok_rng, "SC-03: The pick is stable and uses its own RNG (map, enemy plans and generator RNG unchanged)")
+	_check(ok_stable and ok_rng, "SC-03: The pick is stable and uses its own RNG (enemy plans and generator RNG unchanged)")
+	_check(ok_arena and others_dressed > 0,
+		"SC-26: The scorpion room is an empty arena like a boss room (no stone pillars, decorations or spike traps); other rooms keep theirs",
+		arena_detail if arena_detail != "" else "%d other dressed rooms" % others_dressed)
+
+## "" nếu phòng trống trơn: không ô tường (cột đá), không đồ trang trí, không bẫy gai trong phòng.
+func _arena_problem(gen: TileMap, room_index: int) -> String:
+	var room: Rect2i = gen.generated_rooms[room_index]
+	for x in range(room.position.x, room.end.x):
+		for y in range(room.position.y, room.end.y):
+			var cell := Vector2i(x, y)
+			if gen.get_cell_atlas_coords(gen.LAYER_FLOOR, cell) != gen.FLOOR_COORD:
+				return "pillar at %s" % cell
+			if gen.get_cell_source_id(gen.LAYER_DECOR, cell) != -1:
+				return "decoration at %s" % cell
+	for t in gen.reserved_trap_positions:
+		if room.has_point(t):
+			return "spike trap at %s" % t
+	return ""
 
 func _player_total(p: Node) -> int:
 	return int(p.hp) + int(p.current_armor)
@@ -86,6 +115,9 @@ func _attack(sc: Node, player: Node2D, form: int, attack: String, hero_offset: V
 	var frames := int(seconds * 60.0)
 	for i in range(frames):
 		await get_tree().physics_frame
+		if i == 0 and attack == "orbs" and hero_offset.length() < 100.0:
+			# hướng vòng cầu được chọn ngẫu nhiên lúc bắt đầu: đứng đúng trên đường bay của một quả
+			player.global_position = sc.global_position + Scorpion.BODY_CENTER + sc.aim * hero_offset.length() + Vector2(0, 8)
 		if i == 3 and dodge != Vector2.ZERO:
 			player.global_position += dodge
 		player.is_invincible = false        # đếm cả các nhịp vũng độc
@@ -130,7 +162,13 @@ func _test_fight() -> void:
 	_check(sc.anim_name == "pit" and sc.untargetable and sc.hp == hp0 and sc.hurtbox.get_child(0).disabled,
 		"SC-07: Before the room seals there is only a dark pit (untargetable)")
 
-	# bẫy gai của phòng cũng gây sát thương: bỏ đi để chỉ đo đòn của bọ cạp
+	var room_world := Rect2(gen.to_global(Vector2(manager.room_rect.position) * 16.0), Vector2(manager.room_rect.size) * 16.0)
+	var arena_problem := _arena_problem(gen, idx)
+	var traps_in_room := 0
+	for n in gen.get_children():
+		if n.scene_file_path == "res://Scene/Map/SpikeTrap.tscn" and room_world.grow(8.0).has_point(n.global_position):
+			traps_in_room += 1
+	# bẫy gai các phòng khác: bỏ đi để chỉ đo đòn của bọ cạp
 	for n in gen.get_children():
 		if n.scene_file_path == "res://Scene/Map/SpikeTrap.tscn":
 			n.queue_free()
@@ -147,7 +185,18 @@ func _test_fight() -> void:
 	sc.set_meta("home", sc.global_position)
 	player.global_position = sc.global_position + Vector2(0, 150)
 	manager.lock_room()
+	var horde_banner := false
+	for ui in get_tree().get_nodes_in_group("game_ui"):
+		if "banner_label" in ui and ui.banner_label != null and ui.banner_label.text.contains("HORDE"):
+			horde_banner = true
 	await _frames(2)
+	var scorpion_banner := false
+	for ui in get_tree().get_nodes_in_group("game_ui"):
+		if "banner_label" in ui and ui.banner_label != null and ui.banner_label.text.contains("CHIMERA SCORPION"):
+			scorpion_banner = true
+	_check(arena_problem == "" and traps_in_room == 0 and scorpion_banner and not horde_banner,
+		"SC-28: In the real floor its room is empty (no pillars, decorations, spike traps) and sealing it shows the scorpion's own banner (not \"vanquish the horde\")",
+		"traps %d %s" % [traps_in_room, arena_problem])
 	_check(sc.is_active and sc.awakened and sc.action == "emerge" and announced[0] == 1 and sc.untargetable,
 		"SC-08: Sealing the room makes it burst out of the pit and shows the boss bar")
 	var waited := 0
@@ -157,6 +206,34 @@ func _test_fight() -> void:
 	_check(not sc.untargetable and sc.form == Scorpion.Form.VOID and sc.anim_name == "void_idle"
 		and bar_names.size() > 0 and bar_names[-1].contains("VOID"),
 		"SC-09: After emerging it can be hit and starts in VOID form", bar_names[-1] if bar_names.size() > 0 else "")
+
+	# giữa các đòn: bò vòng quanh người chơi, không đứng yên
+	sc.form_timer = 999.0
+	sc.action_timer = 999.0
+	var path := 0.0
+	var moving := 0
+	var min_gap := INF
+	var in_room := true
+	var orbit_flips := 0
+	var last_dir: float = sc._orbit_dir
+	var last_pos: Vector2 = sc.global_position
+	var roam_frames := 60 * 5
+	for i in range(roam_frames):
+		await get_tree().physics_frame
+		sc.action_timer = 999.0
+		sc.form_timer = 999.0
+		path += sc.global_position.distance_to(last_pos)
+		if sc.global_position.distance_to(last_pos) > 0.3:
+			moving += 1
+		last_pos = sc.global_position
+		min_gap = minf(min_gap, (sc.global_position + Scorpion.BODY_CENTER).distance_to(player.global_position + Vector2(0, -8)))
+		in_room = in_room and room_world.has_point(sc.global_position)
+		if sc._orbit_dir != last_dir:
+			orbit_flips += 1
+			last_dir = sc._orbit_dir
+	_check(path > 150.0 and moving > roam_frames * 0.8 and min_gap > 30.0 and in_room and orbit_flips > 0,
+		"SC-27: Between attacks it keeps crawling around the player (not standing still), keeps its distance and stays in the room",
+		"%.0f px in 5 s, moving %d%% of the time, closest %.0f px, %d turns" % [path, roundi(moving * 100.0 / roam_frames), min_gap, orbit_flips])
 
 	# đổi dạng theo thời gian
 	sc.form_timer = 0.05
