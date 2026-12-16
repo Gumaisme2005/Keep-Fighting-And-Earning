@@ -33,7 +33,7 @@ func _on_added(node: Node) -> void:
 func _freeze(node: Node) -> void:
 	if is_instance_valid(owner) and (node == owner or owner.is_ancestor_of(node)):
 		return
-	if records.any(func(record): return record.ref.get_ref() == node):
+	if records.any(func(r): return r.ref.get_ref() == node):
 		return
 	var record := {"ref": weakref(node), "mode": node.process_mode}
 	if node is CanvasLayer:
@@ -58,7 +58,7 @@ func release() -> void:
 			if record.has("visible"):
 				node.visible = record.visible
 	if not records.is_empty():
-		Input.mouse_mode = mouse_mode
+		Input.mouse_mode = mouse_mode as Input.MouseMode
 	if is_instance_valid(actor): actor.remove_meta("_tutorial_input_leased")
 	var focus = previous_focus.get_ref() if previous_focus != null else null
 	if is_instance_valid(focus) and focus.is_inside_tree() and focus.is_visible_in_tree() and not focus.is_queued_for_deletion():
