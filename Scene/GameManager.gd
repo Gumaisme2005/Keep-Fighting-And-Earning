@@ -81,6 +81,8 @@ const SEED_MODE_RANDOM: String = "random"
 const SEED_MODE_CUSTOM: String = "custom"
 var seed_mode: String = SEED_MODE_RANDOM
 var custom_seed: String = "ALOALO1234"
+## Cutscene cốt truyện đã xem trong run hiện tại (vd. "villain_meeting" sau boss tầng 3). Xoá khi bắt đầu run mới.
+var story_seen: Dictionary = {}
 var current_level: int = 1
 var enemies_killed: int = 0
 ## Số dư ví (đọc ở mọi nơi: HUD, cửa hàng...). Gán trực tiếp cũng đi qua set_wallet_balance() (kiểm tra + lưu ngay).
@@ -495,6 +497,7 @@ func start_new_run(requested_seed: String = "", replay_mode: bool = false, frame
 		var safe_curr := sanitize_seed(current_seed)
 		current_seed = safe_curr if not safe_curr.is_empty() else generate_random_seed()
 	current_level = 1
+	story_seen.clear()
 	enemies_killed = 0
 	floor_vitality_gained = 0
 	_vitality_floor_clears.clear()
