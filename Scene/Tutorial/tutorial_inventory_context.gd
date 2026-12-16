@@ -110,7 +110,6 @@ func commit_pickup(serial: int, item: Node, actor: Node, remaining: int) -> void
 		return
 	var before: Dictionary = tx["before"]
 	var accepted: int = int(tx["quantity"]) - remaining
-	var now := _snapshot()
 	var key: String = tx["key"]
 	if accepted <= 0 or remaining < 0 or item.item_data.stack_count != remaining \
 		or _matching_quantity(item.item_data) - int(tx["matching"]) != accepted:

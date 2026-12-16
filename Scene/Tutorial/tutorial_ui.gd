@@ -73,6 +73,7 @@ func _ready() -> void:
 		var slot: Control = SlotScene.instantiate()
 		slot.set_meta("tutorial_custom_tooltip", true)
 		slot.slot_index = index
+		@warning_ignore("integer_division") # intentional: 8 slots per row
 		slot.position = Vector2(676 + (index % 8) * 33, 306 + (index / 8) * 36)
 		slot.size = Vector2(30, 30)
 		window.add_child(slot)
@@ -176,8 +177,8 @@ func arena_point(at: Vector2) -> Vector2:
 	# Actual TextureRect content rect, including aspect-preserving letterboxing.
 	var local: Vector2 = arena.get_global_transform_with_canvas().affine_inverse() * at
 	var factor := minf(arena.size.x / 640.0, arena.size.y / 400.0)
-	var offset := (arena.size - Vector2(640, 400) * factor) * 0.5
-	var point := (local - offset) / factor
+	var letterbox := (arena.size - Vector2(640, 400) * factor) * 0.5
+	var point := (local - letterbox) / factor
 	return point if Rect2(0, 0, 640, 400).has_point(point) else Vector2.INF
 
 func bind_context(value: Node) -> void:
