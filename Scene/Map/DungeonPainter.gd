@@ -52,6 +52,25 @@ static func decorate_combat_room_pillars(gen: TileMap) -> void:
 			else:
 				decorate_pillars(gen, gen.generated_rooms[i])
 
+## Phòng mini boss: trống như phòng boss. Bỏ cột đá, cụm đồ trang trí và bẫy gai trong phòng.
+## Gọi khi dựng tầng (DungeonSpawner.spawn_entities). Chỉ đụng tới ô trong phòng, không dùng gen.rng.
+static func clear_mini_boss_arena(gen: TileMap, room_index: int) -> void:
+	var room: Rect2i = gen.generated_rooms[room_index]
+	for x in range(room.position.x, room.end.x):
+		for y in range(room.position.y, room.end.y):
+			var cell := Vector2i(x, y)
+			if gen.get_cell_source_id(gen.LAYER_FLOOR, cell) == gen.SOURCE_WALLS and gen.get_cell_atlas_coords(gen.LAYER_FLOOR, cell) == gen.WALL_COORD:
+				gen.set_cell(gen.LAYER_FLOOR, cell, gen.SOURCE_WALLS, gen.FLOOR_COORD)
+			if gen.get_cell_source_id(gen.LAYER_DECOR, cell) != -1:
+				gen.erase_cell(gen.LAYER_DECOR, cell)
+	for i in range(gen.reserved_trap_positions.size() - 1, -1, -1):
+		if room.has_point(gen.reserved_trap_positions[i]):
+			gen.reserved_trap_positions.remove_at(i)
+	if room_index < gen.combat_room_pillar_counts.size():
+		gen.combat_room_pillar_counts[room_index] = 0
+	if room_index < gen.combat_room_variants.size() and gen.combat_room_variants[room_index] == gen.CombatRoomVariant.COVER_ROOM:
+		gen.combat_room_variants[room_index] = gen.CombatRoomVariant.OPEN_ARENA
+
 static func combat_room_rng(gen: TileMap, room_index: int, feature: String) -> RandomNumberGenerator:
 	var room_rng = RandomNumberGenerator.new()
 	room_rng.seed = ("%s|combat_room_variants_v1|%d|%s" % [gen.get_effective_seed_string(), room_index, feature]).hash()

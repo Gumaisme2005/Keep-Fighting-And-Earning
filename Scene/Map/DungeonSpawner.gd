@@ -179,7 +179,11 @@ static func spawn_entities(gen: TileMap) -> void:
 
 	gen.the_player.global_position = gen.to_global(gen.map_to_local(gen.generated_rooms[0].get_center()))
 
+	# Phòng mini boss bọ cạp: dọn trống như phòng boss (không cột, đồ trang trí, bẫy). Làm lúc dựng tầng chứ không
+	# lúc sinh bản đồ, để bản đồ / kế hoạch sinh ra theo seed giữ nguyên như trước.
 	gen.scorpion_room_index = pick_scorpion_room(gen)
+	if gen.scorpion_room_index > 0:
+		gen.Painter.clear_mini_boss_arena(gen, gen.scorpion_room_index)
 
 	for i in range(1, gen.generated_rooms.size()):
 		var room = gen.generated_rooms[i]
