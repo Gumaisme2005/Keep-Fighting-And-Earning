@@ -1,9 +1,11 @@
 extends Node
-## Skeleton King arena: floor rotation, fixed layout, missing-wall gap, intro cutscene, crystals, lasers, summons, death.
+## Skeleton King arena: floor rotation, fixed layout, missing-wall gap, intro cutscene, crystals, lasers, summons, death,
+## and the floor-3 story cutscene (Cindera + Groundbreaker) after taking the portal.
 
 const WORLD_SCENE := preload("res://world.tscn")
 const LaserVolley := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_laser.gd")
 const Intro := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_intro.gd")
+const Meeting := preload("res://Scene/Cutscene/villain_meeting_cutscene.gd")
 
 var passed := 0
 var failed := 0
@@ -170,6 +172,124 @@ func _test_intro_cutscene(gen: TileMap, king: Node2D, room: Rect2i, player: Node
 		and get_tree().root.find_child("SpeechBubble", true, false) == null,
 		"SK-INTRO-14: The cutscene overlay (bars, speech bubble) is cleaned up")
 
+## Chờ tới khi cond() đúng, tối đa max_sec giây thật (cutscene chạy theo thời gian thực, game đang tạm dừng).
+func _wait_until(cond: Callable, max_sec: float) -> float:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call() and Time.get_ticks_msec() - t0 < int(max_sec * 1000.0):
+		await get_tree().process_frame
+	return (Time.get_ticks_msec() - t0) / 1000.0
+
+func _key(code: Key) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	return ev
+
+## Floor 3: taking the portal (after the perk pick) plays the Cindera / Groundbreaker scene once per run,
+## with the game paused the whole time (replay-safe), then descends to floor 4.
+func _test_story_cutscene(gen: TileMap, player: Node2D) -> void:
+	var portal: Node2D = null
+	for n in get_tree().get_nodes_in_group("descent_portals"):
+		portal = n
+	if portal == null:
+		_check(false, "SK-STORY-00: portal present")
+		return
+	GameManager.story_seen.clear()
+	GameManager.is_replaying = true
+	_check(not Meeting.should_play(gen), "SK-STORY-01: Never plays while watching a replay")
+	GameManager.is_replaying = false
+	_check(Meeting.should_play(gen) and gen.current_level == 3, "SK-STORY-02: Due on floor 3 when not seen yet this run")
+	gen.current_level = 4
+	_check(not Meeting.should_play(gen), "SK-STORY-03: Not on other floors")
+	gen.current_level = 3
+
+	var rec_before: int = _recorded_ticks()
+	var hero_scale: Vector2 = player.scale
+	var descended := [0]
+	portal._after_perk_selection()
+	var cs: Node = get_tree().root.get_node_or_null("VillainMeetingCutscene")
+	_check(cs != null and get_tree().paused and GameManager.story_seen.get(Meeting.STORY_KEY, false) and not Meeting.should_play(gen),
+		"SK-STORY-04: Taking the portal starts the scene, pauses the game and marks it seen for this run")
+	if cs == null:
+		return
+	cs.finished.connect(func(): descended[0] += 1)
+	var huds := _hud_layers()
+	_check(huds.all(func(l): return not l.visible) and not portal.get_node("TitleLabel").visible,
+		"SK-STORY-05: HUD and the gateway caption are hidden")
+	var waited: float = await _wait_until(func(): return cs.phase == "dialog", 8.0)
+	await get_tree().process_frame
+	var cin: Node2D = cs.actors.get("cindera")
+	var gb: Node2D = cs.actors.get("groundbreaker")
+	_check(not player.visible and is_instance_valid(cin) and is_instance_valid(gb) and cin.visible and get_tree().paused,
+		"SK-STORY-06: The hero has gone into the portal; Cindera stands waiting by the gateway", "%.1f s" % waited)
+	var b_cin = cs.bubbles["cindera"]
+	_check(cs.line_index == 0 and b_cin.visible and b_cin.thought and b_cin.label.text == Meeting.LINES[0].text and not gb.visible,
+		"SK-STORY-07: She thinks to herself (thought bubble) before Groundbreaker shows up", b_cin.label.text)
+	cs._input(_key(KEY_SPACE))
+	_check(b_cin.is_fully_typed() and cs.line_index == 0, "SK-STORY-08: First press shows the whole line")
+	cs._input(_key(KEY_SPACE))
+	var b_gb = cs.bubbles["groundbreaker"]
+	_check(cs.line_index == 1 and gb.visible and gb.walking and b_gb.visible and not b_cin.visible
+		and cs.room_rect.grow(32.0).has_point(gb.global_position) == false or gb.global_position.distance_to(cs._spot("groundbreaker")) > 60.0,
+		"SK-STORY-09: Groundbreaker walks in from the corridor while speaking")
+	b_gb.complete_typing()
+	cs._input(_key(KEY_ENTER))
+	_check(cs.line_index == 1, "SK-STORY-10: The next line waits until he has walked in")
+	waited = await _wait_until(func(): return not gb.walking, 12.0)
+	await get_tree().process_frame
+	_check(not gb.walking and gb.global_position.distance_to(cs._spot("groundbreaker")) < 1.0 and gb.sprite.flip_h and not cin.sprite.flip_h,
+		"SK-STORY-11: He takes his place next to her and they face each other", "%.1f s" % waited)
+	var lines_seen := 2
+	cs._input(_key(KEY_E))
+	while cs.phase == "dialog" and cs.line_index < Meeting.LINES.size() - 1:
+		var b = cs._current_bubble()
+		if b.label.text != Meeting.LINES[cs.line_index].text:
+			break
+		lines_seen += 1
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		cs._input(click)
+		cs._input(click)
+	if cs.line_index == Meeting.LINES.size() - 1 and cs._current_bubble().label.text == Meeting.LINES[-1].text:
+		lines_seen += 1
+	_check(lines_seen == Meeting.LINES.size() and cs.line_index == Meeting.LINES.size() - 1
+		and cs._current_bubble() == cs.bubbles[Meeting.LINES[-1].who] and get_tree().paused,
+		"SK-STORY-12: Every scripted line is shown in order over the right speaker", "%d/%d" % [lines_seen, Meeting.LINES.size()])
+	_check(_recorded_ticks() == rec_before, "SK-STORY-13: The world stays paused: no replay frames pass during the scene")
+	cs._input(_key(KEY_SPACE))   # hiện hết câu cuối
+	cs._input(_key(KEY_SPACE))   # kết thúc
+	await _wait_until(func(): return descended[0] > 0, 6.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(descended[0] == 1 and not get_tree().paused and player.visible and player.modulate.a == 1.0 and player.scale.is_equal_approx(hero_scale),
+		"SK-STORY-14: After the last line the game resumes and the hero is back")
+	await _frames(10)
+	_check(gen.current_level == 4 and get_tree().root.find_child("Cutscene_Cindera", true, false) == null
+		and get_tree().root.find_child("CutsceneCamera", true, false) == null and huds.all(func(l): return is_instance_valid(l) and l.visible),
+		"SK-STORY-15: ...then descends to floor 4 with actors, camera and overlay cleaned up and the HUD back", "floor %d" % gen.current_level)
+	_check(not Meeting.should_play(gen), "SK-STORY-16: It does not play again in the same run")
+
+	var cs_ref: WeakRef = weakref(cs)
+	await _wait_until(func(): return cs_ref.get_ref() == null, 4.0)
+
+	# ESC skips the whole scene (a stand-in gateway: the real one went with floor 3)
+	GameManager.story_seen.clear()
+	var gate := Node2D.new()
+	gen.add_child(gate)
+	gate.global_position = player.global_position + Vector2(0, -40)
+	var done2 := [0]
+	var cs2: Node = Meeting.start(gen, gate, player, func(): done2[0] += 1)
+	await get_tree().process_frame
+	cs2._input(_key(KEY_ESCAPE))
+	waited = await _wait_until(func(): return done2[0] > 0, 6.0)
+	_check(done2[0] == 1 and not get_tree().paused and player.visible and cs2.phase == "done",
+		"SK-STORY-17: ESC skips the scene and still continues the descent",
+		"%.1f s done=%d paused=%s visible=%s phase=%s" % [waited, done2[0], get_tree().paused, player.visible, cs2.phase])
+	var cs2_ref: WeakRef = weakref(cs2)
+	await _wait_until(func(): return cs2_ref.get_ref() == null, 4.0)
+	gate.queue_free()
+
 func _test_boss_fight() -> void:
 	GameManager.set_character_by_index(2)
 	GameManager.current_seed = "ALOALO1234"
@@ -329,4 +449,7 @@ func _test_boss_fight() -> void:
 	var cam_after: Camera2D = get_viewport().get_camera_2d()
 	_check(not is_instance_valid(king) and portal_found and cam_after != null and cam_after.name == "Camera2D",
 		"SK-17: After the death animation the arena unlocks, a portal opens and the hero camera returns")
+	var gap_left := gen.get_node_or_null("WallGap")
+	_check(gap_left != null and gap_left.z_index == 1, "SK-17b: The broken wall stays broken after the King is gone")
+	await _test_story_cutscene(gen, player)
 	world.queue_free()
