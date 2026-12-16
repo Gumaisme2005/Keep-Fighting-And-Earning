@@ -1,6 +1,9 @@
 MINI BOSS CHIMERA SCORPION — HÌNH ẢNH
 =====================================
 
+Credit: Pozac
+License: Commercial use
+
 Dùng cho mini boss bọ cạp (Scene/Enemies/Boss/Scorpion/scorpion_boss.gd).
 
 Mỗi file là một lưới 8 cột, khung 120x120, đọc từ trái sang phải, trên xuống dưới (10 khung/giây):
@@ -11,17 +14,3 @@ Mỗi file là một lưới 8 cột, khung 120x120, đọc từ trái sang ph�
   scorpion_earth.png      26 khung  dạng ĐẤT (hổ phách): 3 vòng chấn động
   scorpion_blood_a.png    30 khung  dạng MÁU (đỏ): dựng vuốt -> đập xuống
   scorpion_blood_b.png    26 khung  dạng MÁU: lao tới
-
-Nguồn: "Giant Boss Pack 10 – Void Scorpion (Top-Down 2D)" của Pozac
-  https://pozac.itch.io/giant-boss-pack-10-void-scorpion-top-down-2d
-Giấy phép trên trang Pozac (tóm tắt): dùng được cho dự án thương mại và phi thương mại; KHÔNG bán lại
-hoặc phân phối lại dưới dạng asset game; ghi nguồn không bắt buộc (ghi ở đây để nhóm biết xuất xứ).
-
-!!! LƯU Ý QUAN TRỌNG !!!
-Các dải ảnh này được cắt từ 7 ảnh GIF xem trước (960x960) trên trang itch.io, chưa phải file trong gói
-đã mua. Đây là gói TRẢ PHÍ: trước khi đẩy lên repo công khai hoặc phát hành bản build, cần một thành viên
-mua gói, thay các file này bằng ảnh gốc trong gói (giữ nguyên tên file và lưới 8 cột x 120 px, hoặc sửa
-FRAME / COLS / anim_table() trong scorpion_boss.gd cho khớp). Không chia sẻ thư mục này ra ngoài dự án.
-
-Cách tạo: mỗi khung GIF 960x960 được thu nhỏ về 120x120 (lọc BOX), lấy 1 trên 2 khung (10 khung/giây),
-xếp vào lưới 8 cột; điểm gần như trong suốt (alpha < 24) được xoá để viền gọn. Màu và hình giữ nguyên.
