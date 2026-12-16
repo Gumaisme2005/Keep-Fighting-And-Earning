@@ -4,6 +4,26 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-14] — Cutscene "Trong Lúc Đó...": Cindera & Groundbreaker Sau Boss Tầng 3
+
+- **Khi nào**: hạ boss tầng 3 (Skeleton King), bước vào Cổng Xuống Tầng và chọn perk xong. Một lần mỗi run (`GameManager.story_seen`, xoá khi bắt đầu run mới); không chạy khi đang xem Combat Replay.
+- **Diễn biến** (`Scene/Cutscene/villain_meeting_cutscene.gd`):
+  1. Nhân vật thu nhỏ, mờ dần vào tâm cổng; HUD và chữ "DESCENT GATEWAY" ẩn đi, hai thanh đen điện ảnh.
+  2. Màn hình tối, hiện chữ "Trong lúc đó...".
+  3. Ở chính căn phòng boss: Cindera đứng đợi cạnh cổng, nghĩ thầm (bong bóng suy nghĩ): "Không biết hắn đang làm gì mà mãi chưa thấy..."
+  4. Groundbreaker từ hành lang (cửa phía trên-phải nhất của phòng) đi vào, vừa đi vừa nói; Cindera quay sang nhìn, hắn đứng vào chỗ cạnh cô.
+  5. 16 câu thoại theo kịch bản, mỗi câu trên đầu người nói, có thẻ tên (Cindera đỏ, Groundbreaker tím). Camera tự ôm lấy hai nhân vật.
+  6. Câu cuối xong: màn hình tối, trả nhân vật / HUD, xuống tầng 4 như bình thường.
+- **Điều khiển**: Space / Enter / E / chuột trái - hiện hết câu đang gõ, bấm lần nữa sang câu sau (câu đầu của Groundbreaker chờ hắn đi vào chỗ). ESC - bỏ qua cả đoạn.
+- **Replay không lệch**: game tạm dừng suốt cutscene (cutscene chạy với `PROCESS_MODE_ALWAYS`), nên dù đọc nhanh hay chậm cũng không có khung vật lý nào trôi qua.
+- **Lời thoại** nằm ở đầu `villain_meeting_cutscene.gd` (`LINES`), sửa trực tiếp được. So với bản kịch bản: sửa lỗi gõ "người" → "ngươi" (khi gọi đối phương), "nội dậy" → "nổi dậy", "Hãy vấn đề chính đi" → "Hãy vào vấn đề chính đi", "người phụ đó" → "người phụ nữ đó", "tiên chi" → "tiên tri", thêm dấu câu.
+- **Hình nhân vật**: `Assets/Character/Cutscene/` (dải ảnh đứng + đi của Cindera và Groundbreaker, giữ nguyên), từ Duelyst / OpenDuelyst của Counterplay Games, giấy phép CC0 1.0 (xem `CREDITS.txt`).
+- **Dùng lại được**: `CutsceneActor.gd` (nhân vật cutscene dựng từ dải ảnh, đi theo đường), `CutsceneUtil.gd` (ẩn / hiện HUD; cutscene Skeleton King cũng dùng), `SpeechBubble.gd` thêm bong bóng suy nghĩ, thẻ tên, tam giác "bấm để tiếp".
+- **Chỗ tường bị mất** của Skeleton King giờ vẫn còn sau khi King chết (trước đây biến mất cùng King).
+- **Kiểm thử**: `test_skeleton_king` **56/56** (thêm SK-17b, SK-STORY-01 → 17: không chạy khi replay / tầng khác / lần 2, tạm dừng game, ẩn HUD + chữ cổng, nhân vật vào cổng, Cindera nghĩ thầm, bấm lần 1 hiện hết câu, Groundbreaker đi vào và chặn sang câu khi đang đi, đứng đúng chỗ và quay mặt nhau, đủ 16 câu đúng thứ tự đúng người nói, không khung replay nào trôi qua, xuống tầng 4 và dọn sạch, ESC bỏ qua). `test_descent_portal` 36/36 và các bộ khác vẫn PASS.
+
+---
+
 ## [2026-12-13] — Cutscene Mở Màn Skeleton King: Chỗ Tường Bị Mất
 
 - **Chỗ tường bị mất** (`skeleton_king_wall_gap.gd`): một mảng tường Bắc rộng 14 ô ngay sau lưng King bị vỡ, để lộ khoảng tối phía sau. Mép vỡ lởm chởm, bóng tối tràn xuống mép sàn, vài mẩu gạch vụn. Chỉ là hình vẽ: ô tường và va chạm giữ nguyên. Nếu hành lang đi vào phòng qua tường Bắc ở đó thì các ô cửa được để nguyên.
