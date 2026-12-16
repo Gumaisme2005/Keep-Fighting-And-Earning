@@ -1,8 +1,9 @@
 extends Node
-## Skeleton King arena: floor rotation, fixed layout, crystals, lasers, summons, death.
+## Skeleton King arena: floor rotation, fixed layout, missing-wall gap, intro cutscene, crystals, lasers, summons, death.
 
 const WORLD_SCENE := preload("res://world.tscn")
 const LaserVolley := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_laser.gd")
+const Intro := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_intro.gd")
 
 var passed := 0
 var failed := 0
@@ -73,6 +74,89 @@ func _test_floor_rotation_and_layout() -> void:
 		"SK-02b: Enabled combat variants leave Skeleton King metadata NONE with zero variant pillars")
 	g3.get_parent().free()
 
+## Số khung vật lý đã ghi cho replay (khung đứng yên được gộp bằng "repeat").
+func _recorded_ticks() -> int:
+	var n := 0
+	for f in GameManager.current_recording_frames:
+		n += int(f.get("repeat", 1))
+	return n
+
+## Missing wall + intro cutscene: the King hides in the dark gap, the hero wonders, the King emerges and slams,
+## the hero steps back, then the fight starts. Fixed length, hero input frozen (nothing recorded for the replay).
+func _test_intro_cutscene(gen: TileMap, king: Node2D, room: Rect2i, player: Node2D) -> void:
+	var gap: Node2D = king.wall_gap
+	var gap_rect: Rect2 = gap.gap_rect() if is_instance_valid(gap) else Rect2()
+	_check(is_instance_valid(gap) and gap.get_index() < king.sprite.get_index()
+		and absf(gap_rect.end.y - (room.position.y * 16.0 - king.position.y)) < 0.5 and gap_rect.size.y == 16.0
+		and gap_rect.size.x == 14 * 16.0 and absf(gap_rect.get_center().x) < 0.5,
+		"SK-INTRO-01: A 14-tile chunk of the top wall behind the King is missing (dark gap, drawn behind him)", str(gap_rect))
+	var wall_cell := Vector2i(room.position.x + int(room.size.x * 0.5) - 3, room.position.y - 1)
+	_check(gen.get_cell_source_id(gen.LAYER_FLOOR, wall_cell) != -1, "SK-INTRO-02: The gap is only painted - wall tiles and collision stay")
+	_check(king.sprite.modulate.a == 0.0 and king.has_intro_cutscene() and not king.is_active,
+		"SK-INTRO-03: Before anyone enters, the King hides in the darkness (invisible)")
+
+	var announced := [0]
+	gen.boss_spawned.connect(func(_b): announced[0] += 1)
+	var rec_before: int = _recorded_ticks()
+	var start_local := room.get_center() + Vector2i(0, 4)
+	player.global_position = gen.to_global(gen.map_to_local(start_local))
+	var lock_frames := 0
+	while not king.is_intro_playing() and lock_frames < 30:
+		await _frames(1)
+		lock_frames += 1
+	var intro: Node = king.intro
+	_check(intro != null and king.is_active and not king.awakened and king.room_manager.is_locked,
+		"SK-INTRO-04: Entering seals the gates and starts the intro instead of the fight", "frames=%d" % lock_frames)
+	if intro == null:
+		return
+	var p0: Vector2 = player.global_position
+	var rec_frozen: int = _recorded_ticks()
+	await _frames(2)
+	_check(not player.is_physics_processing() and not player.is_processing_unhandled_input() and player.has_meta("_cutscene_locked")
+		and king.crystals.is_empty() and announced[0] == 0 and king.room_manager._boss_plays_intro(),
+		"SK-INTRO-05: During the intro the hero is frozen, no crystals, no boss bar or generic boss banner yet")
+	await _frames(int(0.9 * 60))
+	var walked: float = player.global_position.distance_to(p0)
+	_check(walked > 18.0 and walked < 26.0 and player.global_position.distance_to(gen.to_global(gen.map_to_local(room.get_center()))) < p0.distance_to(gen.to_global(gen.map_to_local(room.get_center()))),
+		"SK-INTRO-06: The hero takes a few steps into the arena on their own", "%.1f px" % walked)
+	_check(intro.bubble.visible and intro.bubble.label.text == Intro.LINE_WONDER and king.sprite.modulate.a == 0.0,
+		"SK-INTRO-07: The hero wonders aloud about the missing wall while the King is still hidden", intro.bubble.label.text)
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	_check(cam != null and cam.name == "SkeletonKingArenaCamera" and cam.zoom.x > float(king._arena_view()[1]) + 0.3,
+		"SK-INTRO-08: The camera first moves in close on the hero and the gap", "zoom=%s" % (str(cam.zoom) if cam != null else "none"))
+	while intro.time < Intro.EMERGE_AT + 0.3:
+		await _frames(1)
+	var a_mid: float = king.sprite.modulate.a
+	_check(a_mid > 0.2 and a_mid < 0.9 and king.sprite.modulate.r < 0.3 and intro.eyes.visible,
+		"SK-INTRO-09: The King emerges from the darkness as a dark silhouette with glowing eyes", "a=%.2f" % a_mid)
+	var before_slam: Vector2 = player.global_position
+	while intro.time < Intro.SLAM_AT + 1.2:
+		await _frames(1)
+	_check(king.sprite.modulate == Color.WHITE and king.anim_name in ["slam", "idle"] and king.volleys.is_empty(),
+		"SK-INTRO-10: Fully revealed, he slams his fists on the wall (no shockwave during the intro)")
+	var stepped: float = player.global_position.distance_to(before_slam)
+	_check(stepped > 10.0 and player.global_position.distance_to(king.global_position) > before_slam.distance_to(king.global_position)
+		and intro.bubble.label.text == Intro.LINE_SHOCK,
+		"SK-INTRO-11: The hero flinches and steps back from the King", "%.1f px" % stepped)
+	var frames_in := 0
+	var last_t: float = intro.time
+	while king.is_intro_playing() and frames_in < 600:
+		last_t = intro.time
+		await _frames(1)
+		frames_in += 1
+	if is_instance_valid(intro):
+		last_t = intro.time
+	_check(not king.is_intro_playing() and king.awakened and last_t >= Intro.DURATION - 1.0 / 60.0 - 0.001 and last_t < Intro.DURATION + 0.05,
+		"SK-INTRO-12: The intro always lasts the same %.1f s, then the King awakens" % Intro.DURATION, "%.2f s" % last_t)
+	_check(player.is_physics_processing() and player.is_processing_unhandled_input() and not player.has_meta("_cutscene_locked")
+		and announced[0] == 1 and _recorded_ticks() <= rec_frozen + 2,
+		"SK-INTRO-13: Control returns, the boss bar appears once, and no replay frames were recorded during the intro",
+		"recorded ticks %d -> %d -> %d" % [rec_before, rec_frozen, _recorded_ticks()])
+	await _frames(2)
+	_check(get_tree().root.find_child("SkeletonKingIntroLayer", true, false) == null and not is_instance_valid(intro)
+		and get_tree().root.find_child("SpeechBubble", true, false) == null,
+		"SK-INTRO-14: The cutscene overlay (bars, speech bubble) is cleaned up")
+
 func _test_boss_fight() -> void:
 	GameManager.set_character_by_index(2)
 	GameManager.current_seed = "ALOALO1234"
@@ -100,9 +184,8 @@ func _test_boss_fight() -> void:
 	king.take_damage(999)
 	_check(king.hp == hp_before, "SK-05: King is invulnerable to direct hits")
 
-	# Walk into the arena: room locks, King awakens with crystals and arena camera.
-	player.global_position = gen.to_global(gen.map_to_local(room.get_center() + Vector2i(0, 4)))
-	await _frames(20)
+	await _test_intro_cutscene(gen, king, room, player)
+
 	king.action_timer = 999.0 # freeze the AI so the checks below are controlled
 	var crystals: Array = king.crystals.duplicate()
 	_check(king.is_active and king.awakened and crystals.size() == king.max_crystals, "SK-06: Entering the arena awakens the King and raises Soul Crystals", "crystals=%d" % crystals.size())
