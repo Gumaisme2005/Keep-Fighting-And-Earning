@@ -8,7 +8,7 @@ const WANDERING_MERCHANT = preload("res://Scene/Map/Merchants/wandering_merchant
 const EliteSelection = preload("res://Scene/Enemies/Elite/EliteSpawner.gd")
 
 ## Boss cuối tầng (các tầng không phải Skeleton King) được chọn ngẫu nhiên theo seed trong nhóm này.
-const FLOOR_BOSSES: Array[String] = ["necromancer", "orc_rider", "scorpion"]
+const FLOOR_BOSSES: Array[String] = ["necromancer", "orc_rider", "scorpion", "orc_warlord"]
 
 static func plan_traps(gen: TileMap) -> void:
 	gen.reserved_trap_positions.clear()
@@ -284,6 +284,13 @@ static func spawn_entities(gen: TileMap) -> void:
 					scorpion.room_rect = room
 					boss_instance = scorpion
 					print("[BOSS] Tầng ", gen.current_level, " - Boss: Chimera Scorpion xuất hiện!")
+				"orc_warlord":
+					var warlord: CharacterBody2D = gen.ORC_WARLORD_SCRIPT.new()
+					warlord.name = "OrcWarlord"
+					warlord.tilemap = gen
+					warlord.room_rect = room
+					boss_instance = warlord
+					print("[BOSS] Tầng ", gen.current_level, " - Boss: Orc Warlord Gorzak xuất hiện!")
 				"orc_rider":
 					boss_instance = gen.RIDER_ORC_SCENE.instantiate()
 					print("[BOSS] Tầng ", gen.current_level, " - Boss: Orc Rider xuất hiện!")
