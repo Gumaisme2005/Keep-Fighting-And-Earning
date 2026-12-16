@@ -203,6 +203,12 @@ func _test_story_cutscene(gen: TileMap, player: Node2D) -> void:
 	_check(not Meeting.should_play(gen), "SK-STORY-03: Not on other floors")
 	gen.current_level = 3
 
+	# một món đồ rơi cạnh cổng (như loot boss): phải được dọn khỏi sân khấu
+	var loot: Node2D = (load("res://Scene/Items/WorldItem/WorldItem.tscn") as PackedScene).instantiate()
+	loot.item_data = ItemDatabase.get_item("rare_helm")
+	gen.get_parent().add_child(loot)
+	loot.global_position = portal.global_position + Vector2(50, 60)
+	await get_tree().process_frame
 	var rec_before: int = _recorded_ticks()
 	var hero_scale: Vector2 = player.scale
 	var descended := [0]
@@ -216,6 +222,12 @@ func _test_story_cutscene(gen: TileMap, player: Node2D) -> void:
 	var huds := _hud_layers()
 	_check(huds.all(func(l): return not l.visible) and not portal.get_node("TitleLabel").visible,
 		"SK-STORY-05: HUD and the gateway caption are hidden")
+	var atmo: Node = gen.get_node_or_null("DungeonAtmosphere")
+	var portal_anim: Node = portal.get_node_or_null("AnimatedSprite2D")
+	var items_hidden := get_tree().get_nodes_in_group("world_items").all(func(n): return not n.visible)
+	_check(items_hidden and not loot.visible and atmo != null and atmo.can_process() and portal_anim != null and portal_anim.can_process()
+		and not portal.can_process(),
+		"SK-STORY-05b: Loot is cleared off the floor; torches, wisps and the gateway swirl keep moving while the game is paused")
 	var waited: float = await _wait_until(func(): return cs.phase == "dialog", 8.0)
 	await get_tree().process_frame
 	var cin: Node2D = cs.actors.get("cindera")
