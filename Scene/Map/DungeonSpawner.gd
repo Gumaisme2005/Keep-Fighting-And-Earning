@@ -7,6 +7,9 @@ extends RefCounted
 const WANDERING_MERCHANT = preload("res://Scene/Map/Merchants/wandering_merchant.gd")
 const EliteSelection = preload("res://Scene/Enemies/Elite/EliteSpawner.gd")
 
+## Boss cuối tầng (các tầng không phải Skeleton King) được chọn ngẫu nhiên theo seed trong nhóm này.
+const FLOOR_BOSSES: Array[String] = ["necromancer", "orc_rider", "scorpion"]
+
 static func plan_traps(gen: TileMap) -> void:
 	gen.reserved_trap_positions.clear()
 
@@ -179,12 +182,6 @@ static func spawn_entities(gen: TileMap) -> void:
 
 	gen.the_player.global_position = gen.to_global(gen.map_to_local(gen.generated_rooms[0].get_center()))
 
-	# Phòng mini boss bọ cạp: dọn trống như phòng boss (không cột, đồ trang trí, bẫy). Làm lúc dựng tầng chứ không
-	# lúc sinh bản đồ, để bản đồ / kế hoạch sinh ra theo seed giữ nguyên như trước.
-	gen.scorpion_room_index = pick_scorpion_room(gen)
-	if gen.scorpion_room_index > 0:
-		gen.Painter.clear_mini_boss_arena(gen, gen.scorpion_room_index)
-
 	for i in range(1, gen.generated_rooms.size()):
 		var room = gen.generated_rooms[i]
 		var type = gen.room_types[i]
@@ -219,20 +216,6 @@ static func spawn_entities(gen: TileMap) -> void:
 			gen.room_managers[i] = manager
 
 			var spawns: Array = gen.planned_enemy_spawns[i] if i < gen.planned_enemy_spawns.size() else []
-			if i == gen.scorpion_room_index:
-				# Phòng mini boss: bọ cạp thay cho đám quái thường đã lên kế hoạch (kế hoạch giữ nguyên)
-				var scorpion: CharacterBody2D = gen.SCORPION_SCRIPT.new()
-				scorpion.name = "ChimeraScorpion"
-				scorpion.tilemap = gen
-				scorpion.room_rect = room
-				scorpion.combat_floor = gen.current_level
-				scorpion.z_index = 2
-				scorpion.add_to_group("enemies")
-				scorpion.add_to_group("mini_boss")
-				gen.add_child(scorpion)
-				scorpion.global_position = gen.to_global(gen.map_to_local(_scorpion_cell(gen, room, spawns)))
-				manager.enemies.append(scorpion)
-				spawns = []
 			for spawn_index in range(spawns.size()):
 				var spawn_info: Dictionary = spawns[spawn_index]
 				var enemy = gen.enemy_scenes[spawn_info["enemy_idx"]].instantiate()
@@ -293,12 +276,20 @@ static func spawn_entities(gen: TileMap) -> void:
 				continue
 
 			var boss_instance: Node2D
-			if gen.current_level % 2 != 0:
-				boss_instance = gen.NECROMANCER_SCENE.instantiate()
-				print("[BOSS] Tầng ", gen.current_level, " - Boss: Necromancer xuất hiện!")
-			else:
-				boss_instance = gen.RIDER_ORC_SCENE.instantiate()
-				print("[BOSS] Tầng ", gen.current_level, " - Boss: Orc Rider xuất hiện!")
+			match floor_boss_id(gen.map_seed, gen.current_level):
+				"scorpion":
+					var scorpion: CharacterBody2D = gen.SCORPION_SCRIPT.new()
+					scorpion.name = "ChimeraScorpion"
+					scorpion.tilemap = gen
+					scorpion.room_rect = room
+					boss_instance = scorpion
+					print("[BOSS] Tầng ", gen.current_level, " - Boss: Chimera Scorpion xuất hiện!")
+				"orc_rider":
+					boss_instance = gen.RIDER_ORC_SCENE.instantiate()
+					print("[BOSS] Tầng ", gen.current_level, " - Boss: Orc Rider xuất hiện!")
+				_:
+					boss_instance = gen.NECROMANCER_SCENE.instantiate()
+					print("[BOSS] Tầng ", gen.current_level, " - Boss: Necromancer xuất hiện!")
 
 			boss_instance.z_index = 2
 			boss_instance.add_to_group("enemies")
@@ -324,41 +315,20 @@ static func spawn_entities(gen: TileMap) -> void:
 	gen.entities_ready = is_instance_valid(gen.the_player) and gen.is_ancestor_of(gen.the_player)
 	gen.room_state_changed.emit()
 
-## Chọn (không dùng gen.rng nên bản đồ / quái / loot giữ nguyên) một phòng chiến đấu cho mini boss bọ cạp:
-## từ tầng SCORPION_MIN_FLOOR, trong nửa số phòng chiến đấu rộng nhất (bọ cạp cần chỗ để lao / chui đất).
-static func pick_scorpion_room(gen: TileMap) -> int:
-	if gen.current_level < gen.SCORPION_MIN_FLOOR:
-		return -1
-	var candidates: Array[int] = []
-	for i in range(1, gen.generated_rooms.size()):
-		if gen.room_types[i] == gen.RoomType.COMBAT and i != gen.skeleton_king_room_index \
-			and i < gen.planned_enemy_spawns.size() and not (gen.planned_enemy_spawns[i] as Array).is_empty():
-			candidates.append(i)
-	if candidates.is_empty():
-		return -1
-	candidates.sort_custom(func(a, b):
-		var area_a: int = gen.generated_rooms[a].get_area()
-		var area_b: int = gen.generated_rooms[b].get_area()
-		return area_a > area_b if area_a != area_b else a < b)
-	var pool := candidates.slice(0, maxi(1, ceili(candidates.size() / 2.0)))
+## Boss cuối tầng: tầng chia hết cho 3 luôn là Skeleton King (như is_skeleton_king_floor); các tầng khác chọn
+## ngẫu nhiên theo seed của run trong FLOOR_BOSSES, không trùng boss của tầng ngay trước. Dùng RNG riêng
+## (không đụng gen.rng) nên bản đồ, quái và loot của tầng giữ nguyên; cùng seed thì cùng boss.
+static func floor_boss_id(run_seed: String, level: int) -> String:
+	if level > 0 and level % 3 == 0:
+		return "skeleton_king"
+	var previous := floor_boss_id(run_seed, level - 1) if level > 1 else ""
+	var pool: Array[String] = []
+	for boss_id in FLOOR_BOSSES:
+		if boss_id != previous:
+			pool.append(boss_id)
 	var pick_rng := RandomNumberGenerator.new()
-	pick_rng.seed = ("%s|scorpion_room|%d" % [gen.get_effective_seed_string(), gen.current_level]).hash()
+	pick_rng.seed = ("%s|floor_boss|%d" % [run_seed, level]).hash()
 	return pool[pick_rng.randi() % pool.size()]
-
-## Ô đứng của bọ cạp: ô hợp lệ (đã lên kế hoạch cho quái) gần tâm phòng nhất - tránh cột đá của phòng có vật cản.
-static func _scorpion_cell(gen: TileMap, room: Rect2i, spawns: Array) -> Vector2i:
-	var center := room.get_center()
-	var best := center
-	var best_d := INF
-	for s in spawns:
-		var c: Vector2i = s["cell"]
-		var d := Vector2(c - center).length()
-		if d < best_d:
-			best_d = d
-			best = c
-	if gen.get_cell_atlas_coords(gen.LAYER_FLOOR, center) == gen.FLOOR_COORD and gen.get_cell_source_id(gen.LAYER_DECOR, center) == -1:
-		return center
-	return best
 
 static func spawn_portal(gen: TileMap, pos: Vector2) -> void:
 	print("[VICTORY] Boss đã gục ngã! Triệu hồi Cổng Dịch Chuyển & 2 Rương Kho Báu...")

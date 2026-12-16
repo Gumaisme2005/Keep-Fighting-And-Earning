@@ -45,8 +45,6 @@ const RIDER_ORC_SCENE = preload("res://Scene/Enemies/Boss/Orc Rider/orc_rider.ts
 const NECROMANCER_SCENE = preload("res://Scene/Enemies/Boss/Necromancer/necromancer.tscn")
 const SKELETON_KING_SCRIPT = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king.gd")
 const SCORPION_SCRIPT = preload("res://Scene/Enemies/Boss/Scorpion/scorpion_boss.gd")
-## Mini boss Chimera Scorpion: 1 phòng chiến đấu mỗi tầng, từ tầng này trở đi.
-const SCORPION_MIN_FLOOR := 2
 const SKELETON_KING_ROOM_SIZE := Vector2i(32, 18)
 
 var enemy_scenes: Array[PackedScene] = [
@@ -99,8 +97,6 @@ var room_managers: Dictionary = {}
 var visited_rooms: Dictionary = {0: true}
 var active_boss: Node2D = null
 var skeleton_king_room_index: int = -1
-## Phòng chiến đấu có mini boss bọ cạp (-1 = không có). Chọn lúc spawn bằng RNG riêng, không đổi bản đồ.
-var scorpion_room_index: int = -1
 signal entities_initialized
 var entities_ready: bool = false
 var the_player: Node2D = null
@@ -125,6 +121,10 @@ func _ready() -> void:
 	generate_dungeon()
 	call_deferred("spawn_entities")
 
+## Boss cuối tầng của tầng này (hoặc tầng level): "skeleton_king", "necromancer", "orc_rider" hoặc "scorpion".
+func get_floor_boss_id(level: int = -1) -> String:
+	return Spawner.floor_boss_id(map_seed, current_level if level < 0 else level)
+
 func is_skeleton_king_floor(level: int = -1) -> bool:
 	var lv := current_level if level < 0 else level
 	return lv > 0 and lv % 3 == 0
@@ -147,7 +147,6 @@ func generate_dungeon() -> void:
 	visited_rooms = {0: true}
 	active_boss = null
 	skeleton_king_room_index = -1
-	scorpion_room_index = -1
 
 	build_dungeon_layout()
 	_reserve_room_centers_and_entrances()
