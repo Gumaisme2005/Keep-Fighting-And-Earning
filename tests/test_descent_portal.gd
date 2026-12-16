@@ -319,7 +319,8 @@ func _test_guards_pause_dead_replay_and_area2d() -> void:
 func _test_real_boss_room_chests_then_descend() -> void:
 	print("--- Group 4: Real Boss Room (open both chests across portal, then E to descend) ---")
 	GameManager.set_character_by_index(2) # Pyrois
-	GameManager.start_new_run("PORTAL_TEST_1", false, [])
+	# Boss cuối tầng chọn theo seed: seed này cho Necromancer ở tầng 1 (DP-31 dựa vào đồ rơi của Necromancer)
+	GameManager.start_new_run("PORTAL_TEST_2", false, [])
 	var world := WORLD_SCENE.instantiate()
 	get_tree().root.add_child(world)
 	get_tree().current_scene = world

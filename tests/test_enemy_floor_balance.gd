@@ -165,20 +165,24 @@ func test_spawner_and_density() -> void:
 								check(planned_modifier.is_empty(), "Armored Orc excluded from Elite plan: " + label)
 							if not planned_modifier.is_empty():
 								trace.append(["ELITE-SPAWN", seed_text, floor_number, room_index, spawn_index, e.enemy_balance_id, planned_modifier, expected, expected_speed, e.hp, e.max_hp, e.speed, e.damage])
-						elif e.get_script() == gen.SCORPION_SCRIPT:
-							# mini boss Chimera Scorpion (1 phòng chiến đấu mỗi tầng từ tầng 2): máu theo tầng như boss
-							check(floor_number >= gen.SCORPION_MIN_FLOOR and e.hp == RULES.health(e.BASE_HP, floor_number, true)
-								and e.damage == e.BASE_DAMAGE + BONUSES[floor_number - 1], "Mini boss scorpion scales with the floor")
 						else:
-							var id := "skeleton_king" if floor_number % 3 == 0 else ("necromancer" if floor_number % 2 == 1 else "orc_rider")
+							# boss cuối tầng: tầng chia hết cho 3 là Skeleton King, còn lại chọn theo seed (DungeonSpawner.floor_boss_id)
+							var id: String = gen.get_floor_boss_id()
 							check(e.hp == RULES.health(BalanceConfig.get_boss_resource(id).hp, floor_number, true), "Boss schedule and initialized HP: " + id)
 							check((e.get_script() == gen.SKELETON_KING_SCRIPT) == (floor_number % 3 == 0), "Skeleton King schedule preserved")
+							check((e.get_script() == gen.SCORPION_SCRIPT) == (id == "scorpion"), "Seeded floor boss matches the spawned boss: " + id)
 				if floor_number in [1, 2]:
 					var manager = gen.room_managers[gen.room_types.find(gen.RoomType.BOSS)]
 					var e = manager.enemies[0]
 					gen.the_player.set_physics_process(false)
 					manager.lock_room()
-					e.set_physics_process(false)
+					if e.get_script() == gen.SCORPION_SCRIPT:
+						# bọ cạp phải trồi lên khỏi hố mới đánh được, và chui xuống hố theo khung vật lý khi chết
+						var emerge_deadline := Time.get_ticks_msec() + 6000
+						while e.untargetable and Time.get_ticks_msec() < emerge_deadline:
+							await get_tree().physics_frame
+					else:
+						e.set_physics_process(false)
 					e.take_damage(e.hp * 2)
 					var deadline := Time.get_ticks_msec() + 6000
 					while not manager.is_cleared and Time.get_ticks_msec() < deadline:
@@ -605,7 +609,7 @@ func test_progression() -> void:
 				chest.spawn_loot()
 				chest.queue_free()
 			# Boss equipment roll uses the existing boss-specific seed stream.
-			var boss_id := "skeletonking" if floor_number % 3 == 0 else ("necro" if floor_number % 2 else "orcrider")
+			var boss_id: String = {"skeleton_king": "skeletonking", "necromancer": "necro", "orc_rider": "orcrider", "scorpion": "scorpion"}[DUNGEON.Spawner.floor_boss_id(seed_text, floor_number)]
 			var loot_rng := RandomNumberGenerator.new()
 			loot_rng.seed = (seed_text + "_necro").hash() if boss_id == "necro" else (seed_text + "_" + boss_id + "_loot_" + str(floor_number)).hash()
 			var reward = ItemDatabase.get_random_drop(floor_number, true, loot_rng)
