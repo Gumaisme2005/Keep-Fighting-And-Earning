@@ -1,0 +1,17 @@
+BOSS ORC WARLORD (GORZAK) — HÌNH ẢNH
+====================================
+
+Credit: Otsoga
+License: Commercial use
+
+Dùng cho boss Orc Warlord (Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd).
+
+Mỗi file là một lưới 8 cột, khung 192x128, chân nhân vật ở (96, 120), quay mặt sang phải (10 khung/giây):
+  orc_warlord_land.png    16 khung  rơi từ trên xuống, đáp đất tung bụi (0-7) -> chĩa rìu thách thức (8-15)
+  orc_warlord_warcry.png  19 khung  cắm rìu gầm lên (0-2), giữ (3-13), vác rìu lại lên vai (14-18)
+  orc_warlord_slam.png    31 khung  thủ thế (0-2), lao (3-6), nhảy (7-11), bổ rìu xuống đất (12), đá trồi (13-21), đứng dậy (22-30)
+  orc_warlord_combo.png   24 khung  đứng (0-2), chém xoáy lao tới (4-11), thu rìu (12-14), đâm rìu (15-19), chém hất (20-23)
+
+Cắt từ 2 GIF không có chữ "Preview" (GIF tổng hợp mọi động tác và GIF combo): bỏ nền xám, vạch sàn và bóng
+phản chiếu, đưa về tỉ lệ điểm ảnh gốc (thu nhỏ BOX), mỗi khung căn theo vạch sàn của chính nó (ảnh gốc có rung
+màn hình). Đá trồi ở xa và sóng gió của đòn chém hất được bỏ khỏi khung vì trong game do code vẽ theo hướng đòn.
