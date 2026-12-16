@@ -170,14 +170,15 @@ func test_spawner_and_density() -> void:
 							var id: String = gen.get_floor_boss_id()
 							check(e.hp == RULES.health(BalanceConfig.get_boss_resource(id).hp, floor_number, true), "Boss schedule and initialized HP: " + id)
 							check((e.get_script() == gen.SKELETON_KING_SCRIPT) == (floor_number % 3 == 0), "Skeleton King schedule preserved")
-							check((e.get_script() == gen.SCORPION_SCRIPT) == (id == "scorpion"), "Seeded floor boss matches the spawned boss: " + id)
+							check((e.get_script() == gen.SCORPION_SCRIPT) == (id == "scorpion") and (e.get_script() == gen.ORC_WARLORD_SCRIPT) == (id == "orc_warlord"),
+								"Seeded floor boss matches the spawned boss: " + id)
 				if floor_number in [1, 2]:
 					var manager = gen.room_managers[gen.room_types.find(gen.RoomType.BOSS)]
 					var e = manager.enemies[0]
 					gen.the_player.set_physics_process(false)
 					manager.lock_room()
-					if e.get_script() == gen.SCORPION_SCRIPT:
-						# bọ cạp phải trồi lên khỏi hố mới đánh được, và chui xuống hố theo khung vật lý khi chết
+					if e.get_script() == gen.SCORPION_SCRIPT or e.get_script() == gen.ORC_WARLORD_SCRIPT:
+						# bọ cạp phải trồi lên khỏi hố / Orc Warlord phải rơi xuống mới đánh được; cả hai chết theo khung vật lý
 						var emerge_deadline := Time.get_ticks_msec() + 6000
 						while e.untargetable and Time.get_ticks_msec() < emerge_deadline:
 							await get_tree().physics_frame
@@ -609,7 +610,7 @@ func test_progression() -> void:
 				chest.spawn_loot()
 				chest.queue_free()
 			# Boss equipment roll uses the existing boss-specific seed stream.
-			var boss_id: String = {"skeleton_king": "skeletonking", "necromancer": "necro", "orc_rider": "orcrider", "scorpion": "scorpion"}[DUNGEON.Spawner.floor_boss_id(seed_text, floor_number)]
+			var boss_id: String = {"skeleton_king": "skeletonking", "necromancer": "necro", "orc_rider": "orcrider", "scorpion": "scorpion", "orc_warlord": "orc_warlord"}[DUNGEON.Spawner.floor_boss_id(seed_text, floor_number)]
 			var loot_rng := RandomNumberGenerator.new()
 			loot_rng.seed = (seed_text + "_necro").hash() if boss_id == "necro" else (seed_text + "_" + boss_id + "_loot_" + str(floor_number)).hash()
 			var reward = ItemDatabase.get_random_drop(floor_number, true, loot_rng)

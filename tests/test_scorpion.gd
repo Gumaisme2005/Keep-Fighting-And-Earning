@@ -1,5 +1,5 @@
 extends Node
-## Boss Chimera Scorpion: là một trong các boss cuối tầng chọn ngẫu nhiên theo seed (cùng Necromancer / Orc Rider,
+## Boss Chimera Scorpion: là một trong các boss cuối tầng chọn ngẫu nhiên theo seed (cùng Necromancer / Orc Rider / Orc Warlord,
 ## tầng chia hết cho 3 vẫn là Skeleton King), trồi lên từ hố trong phòng boss, thanh máu boss, bò quanh người chơi,
 ## đổi dạng theo thời gian, 8 đòn (trúng khi đứng trong vùng báo trước, trượt khi đứng ngoài), nổi điên,
 ## chết thì mở phòng, hiện cổng + 2 rương boss, rơi xu + đồ, và chạy lại cùng seed thì ra đúng cùng một chuỗi đòn.
@@ -48,7 +48,9 @@ func _seed_with_scorpion(prefix: String, level: int) -> String:
 func _test_schedule() -> void:
 	var ok_rules := true
 	var rule_detail := ""
-	var counts := {"necromancer": 0, "orc_rider": 0, "scorpion": 0}
+	var counts := {}
+	for boss_id in Spawner.FLOOR_BOSSES:
+		counts[boss_id] = 0
 	var floor1 := {}
 	var non_king := 0
 	for n in range(60):
@@ -71,12 +73,17 @@ func _test_schedule() -> void:
 					floor1[id] = true
 			ok_rules = ok_rules and Spawner.floor_boss_id(seed_text, lv) == id
 			previous = id
-	_check(ok_rules, "SC-01: Every 3rd floor is still the Skeleton King; other floors pick Necromancer / Orc Rider / Scorpion, never the previous floor's boss",
+	_check(ok_rules and Spawner.FLOOR_BOSSES.has("scorpion"),
+		"SC-01: Every 3rd floor is still the Skeleton King; other floors pick from the floor-boss pool (with the scorpion), never the previous floor's boss",
 		rule_detail)
 	var share := float(counts["scorpion"]) / float(non_king)
-	_check(floor1.size() == 3 and counts["necromancer"] > 0 and counts["orc_rider"] > 0 and share > 0.2 and share < 0.5,
-		"SC-02: All three bosses turn up (also on floor 1); the scorpion is about a third of the non-King floors",
-		"necro %d, orc %d, scorpion %d (%.0f%%)" % [counts["necromancer"], counts["orc_rider"], counts["scorpion"], share * 100.0])
+	var all_seen := true
+	for boss_id in counts:
+		all_seen = all_seen and counts[boss_id] > 0
+	var fair := 1.0 / float(Spawner.FLOOR_BOSSES.size())
+	_check(all_seen and floor1.size() == Spawner.FLOOR_BOSSES.size() and share > fair * 0.6 and share < fair * 1.5,
+		"SC-02: Every floor boss turns up (also on floor 1); the scorpion gets a fair share of the non-King floors",
+		"%s (scorpion %.0f%%)" % [str(counts), share * 100.0])
 	# chọn boss không đụng tới RNG / kế hoạch sinh bản đồ; phòng boss vốn trống (không cột, đồ trang trí, bẫy)
 	var ok_rng := true
 	var arena := ""
