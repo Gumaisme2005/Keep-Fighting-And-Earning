@@ -4,6 +4,26 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-16] — Boss Mới: Gorzak The Red Cleaver, Orc Warlord
+
+- **Boss cuối tầng ngẫu nhiên**: Gorzak vào nhóm boss chọn theo seed ở các tầng không phải Skeleton King, giờ gồm **Necromancer / Warg Rider / Chimera Scorpion / Orc Warlord** (`DungeonSpawner.FLOOR_BOSSES`). Vẫn giữ: cùng seed thì cùng boss, không lặp boss của tầng ngay trước. Thêm một boss nên boss của từng seed thay đổi so với hôm 14/12.
+- **Xuất hiện**: phòng boss trống. Đóng cổng thì hiện banner "BEHOLD — BOSS CHIEFTAIN EMERGES!" và thanh máu boss ("GORZAK THE RED CLEAVER — ORC WARLORD"), một bóng đen lớn dần giữa phòng rồi Gorzak từ trên trời rơi xuống (đứng trong bóng là trúng đòn), tung bụi và chĩa rìu thách thức, rồi vào trận.
+- **Luôn di chuyển**: giữa các đòn, hắn bước vòng quanh người chơi ở tầm rìu, quay mặt theo người chơi, thỉnh thoảng đổi chiều, không ra khỏi phòng.
+- **Kỹ năng đặc trưng — Hiệu lệnh chiến**: cắm rìu gầm lên, banner "GORZAK CALLS THE HORDE!", gọi **2 lính orc** (Orc / Armored Orc theo tầng; nổi điên: 3; tối đa 4 con cùng lúc) và **cường hoá 6 giây** (nhanh hơn 35%, nghỉ giữa đòn ngắn hơn 40%, người ửng đỏ cam). Lần đầu ~4 giây sau khi đáp xuống, sau đó mỗi ~13 giây (nổi điên: ~10 giây). Lính được đánh dấu "summoned" (chỉ rơi 1 xu) và tan rã khi Gorzak chết.
+- **4 đòn rìu**, đòn nào cũng có vùng / đường báo trước:
+  - *Đập đất*: thủ thế, lao, nhảy lên rồi bổ rìu xuống đúng chỗ người chơi đứng (tối đa 180 px), gai đá trồi thành hàng tiếp theo hướng đó (nổi điên: 3 hàng toả ra).
+  - *Chém xoáy*: giơ rìu, cuộn áo choàng lao thẳng một đoạn rồi kết thúc bằng một vòng chém quanh mình (cả lượt chỉ trúng một lần).
+  - *Đâm rìu*: đâm thẳng về phía người chơi ở gần, nhích lên theo cú đâm.
+  - *Chém hất*: chém hất lên, bắn một sóng gió lưỡi liềm bay thẳng, vỡ khi chạm tường (nổi điên: 3 sóng toả ra).
+- **Nổi điên** dưới 50% máu: banner "GORZAK FLIES INTO A RAGE!", gầm gọi lính ngay lượt sau, đi nhanh hơn, nghỉ ít hơn.
+- **Chỉ số** (`Scene/Balance/Bosses/orc_warlord.tres`): máu gốc 55 (tầng 1: 55, tầng 2: 89), sát thương 3, tốc độ 46 (nổi điên 58), tối đa 4 lính; tăng theo tầng như các boss khác. Hạ được thì quỳ xuống mờ dần, phòng mở, hiện **cổng xuống tầng + 2 rương boss**, rơi **38–48 xu** và một món đồ theo seed.
+- **Combat Replay khớp**: mọi đòn, lính, hiệu lệnh chiến và hoạt ảnh chạy theo khung vật lý (không Timer / Tween), RNG theo seed run + tầng.
+- **Hình ảnh**: `Assets/Character/OrcWarlord/` - 4 sprite sheet (khung 192x128, lưới 8 cột, 10 khung/giây) cắt từ 2 GIF không có chữ "Preview" (2 GIF còn lại có chữ in đè nên không dùng). **Credit: Otsoga** - commercial use (xem `CREDITS.txt`). Gai đá ở xa và sóng gió do code vẽ theo hướng đòn. Ảnh boss trong README: `docs/images/boss_orc_warlord.png`.
+- **Mã**: `Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd` (dựng hoàn toàn bằng code), `orc_warlord_hazard.gd` (kế thừa vùng báo trước / vòng sáng của bọ cạp, thêm gai đá và sóng gió).
+- **Kiểm thử**: bộ mới `test_orc_warlord` **22/22** (OW-01 → 21 + OW-99: có trong lịch boss theo seed khoảng 1/4 số tầng, không bao giờ ở tầng Skeleton King; là boss của phòng boss và active_boss; chỉ số từ `.tres`; phòng trống trước khi vào; bóng báo trước + banner + thanh máu; rơi xuống trúng người đứng trong bóng; bước vòng quanh người chơi; hiệu lệnh chiến gọi 2 lính + cường hoá, tối đa 4 lính; 4 đòn trúng khi đứng yên và trượt khi né; gai đá chỉ trúng khi trồi và chỉ người đứng trên; nổi điên gầm ngay và gọi 3 lính; chết → lính tan rã + mở phòng + cổng + 2 rương + xu + đồ; cùng seed thì 20 giây giống hệt nhau; file save thật không bị đụng). Đã thêm vào `run_tests.bat` (bước 8/31). `test_scorpion`, `test_enemy_floor_balance`, `issue75_progression_scenarios` cập nhật cho nhóm 4 boss.
+
+---
+
 ## [2026-12-14] — Boss Mới: Chimera Scorpion (Bọ Cạp 4 Dạng) + Boss Cuối Tầng Ngẫu Nhiên Theo Seed
 
 - **Boss cuối tầng ngẫu nhiên**: tầng chia hết cho 3 vẫn luôn là Skeleton King. Các tầng còn lại chọn ngẫu nhiên theo seed của run giữa **Necromancer / Warg Rider (Orc Rider) / Chimera Scorpion** (trước đây cố định: tầng lẻ Necromancer, tầng chẵn Orc Rider). Cùng seed thì cùng boss; một tầng không bao giờ lặp lại boss của tầng ngay trước. Dùng RNG riêng (`DungeonSpawner.floor_boss_id`, `dungeon_generator.get_floor_boss_id()`) nên bản đồ, quái và loot của tầng giữ nguyên.
