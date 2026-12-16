@@ -1,5 +1,5 @@
 extends CharacterBody2D
-## CHIMERA SCORPION - boss cuối tầng, chọn ngẫu nhiên theo seed cùng Necromancer / Orc Rider
+## CHIMERA SCORPION - boss cuối tầng, chọn ngẫu nhiên theo seed cùng Necromancer / Orc Rider / Orc Warlord
 ## (DungeonSpawner.floor_boss_id; tầng chia hết cho 3 vẫn là Skeleton King).
 ##
 ## Trước khi có người vào phòng boss chỉ thấy một cái hố tối giữa phòng. Cổng đóng thì bọ cạp trồi lên từ hố

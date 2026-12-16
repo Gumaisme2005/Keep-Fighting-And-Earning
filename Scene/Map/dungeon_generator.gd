@@ -45,6 +45,7 @@ const RIDER_ORC_SCENE = preload("res://Scene/Enemies/Boss/Orc Rider/orc_rider.ts
 const NECROMANCER_SCENE = preload("res://Scene/Enemies/Boss/Necromancer/necromancer.tscn")
 const SKELETON_KING_SCRIPT = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king.gd")
 const SCORPION_SCRIPT = preload("res://Scene/Enemies/Boss/Scorpion/scorpion_boss.gd")
+const ORC_WARLORD_SCRIPT = preload("res://Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd")
 const SKELETON_KING_ROOM_SIZE := Vector2i(32, 18)
 
 var enemy_scenes: Array[PackedScene] = [
@@ -121,7 +122,8 @@ func _ready() -> void:
 	generate_dungeon()
 	call_deferred("spawn_entities")
 
-## Boss cuối tầng của tầng này (hoặc tầng level): "skeleton_king", "necromancer", "orc_rider" hoặc "scorpion".
+## Boss cuối tầng của tầng này (hoặc tầng level): "skeleton_king", "necromancer", "orc_rider", "scorpion"
+## hoặc "orc_warlord".
 func get_floor_boss_id(level: int = -1) -> String:
 	return Spawner.floor_boss_id(map_seed, current_level if level < 0 else level)
 
