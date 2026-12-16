@@ -44,6 +44,7 @@ var _ai_tick_interval: float = 0.1 # Cập nhật tìm đường 10 lần/s thay
 var _cached_steer_dir: Vector2 = Vector2.ZERO
 @warning_ignore("unused_private_class_variable")
 var _cached_has_los: bool = false
+@warning_ignore("unused_private_class_variable") # dùng ở lớp con (werewolf, armored_orc, skeleton, vampire)
 var _has_observed_los: bool = false
 
 @onready var animated_sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
