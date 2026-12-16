@@ -4,23 +4,22 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
-## [2026-12-14] — Mini Boss Mới: Chimera Scorpion (Bọ Cạp 4 Dạng)
+## [2026-12-14] — Boss Mới: Chimera Scorpion (Bọ Cạp 4 Dạng) + Boss Cuối Tầng Ngẫu Nhiên Theo Seed
 
-- **Ở đâu**: từ tầng 2, mỗi tầng có đúng **1 phòng chiến đấu** là phòng của bọ cạp, thay cho nhóm quái thường của phòng đó. Phòng được chọn theo seed của run + tầng (trong nửa số phòng chiến đấu rộng nhất; không bao giờ là phòng đầu, phòng kho báu hay phòng boss), dùng RNG riêng nên bản đồ và quái các phòng khác không đổi (`DungeonSpawner.pick_scorpion_room`).
-- **Phòng trống như phòng boss**: phòng bọ cạp được dọn sạch cột đá, cụm đồ trang trí và bẫy gai (`DungeonPainter.clear_mini_boss_arena`, chỉ đụng tới ô trong phòng đó). Khóa phòng thì hiện banner riêng của bọ cạp thay cho "GATES SEALED — VANQUISH THE HORDE!".
-- **Xuất hiện**: trước khi vào phòng chỉ thấy một cái hố tối (không đánh được). Cổng đóng thì bọ cạp trồi lên từ hố kèm vòng băng gây sát thương quanh hố, hiện **thanh máu boss** như Warg Rider / Necromancer ("CHIMERA SCORPION — <DẠNG> FORM") và banner "A CHIMERA SCORPION BURSTS FROM THE PIT!".
-- **Luôn di chuyển**: giữa các đòn, bọ cạp bò vòng quanh người chơi ở khoảng cách riêng của từng dạng (MÁU áp sát, ĐỘC / ĐẤT tầm trung, HƯ KHÔNG đứng xa), thỉnh thoảng đổi chiều, đụng tường thì quay lại, không bò ra khỏi phòng; nhún nhẹ theo bước chân. Tốc độ 52 (cuồng nộ 68).
+- **Boss cuối tầng ngẫu nhiên**: tầng chia hết cho 3 vẫn luôn là Skeleton King. Các tầng còn lại chọn ngẫu nhiên theo seed của run giữa **Necromancer / Warg Rider (Orc Rider) / Chimera Scorpion** (trước đây cố định: tầng lẻ Necromancer, tầng chẵn Orc Rider). Cùng seed thì cùng boss; một tầng không bao giờ lặp lại boss của tầng ngay trước. Dùng RNG riêng (`DungeonSpawner.floor_boss_id`, `dungeon_generator.get_floor_boss_id()`) nên bản đồ, quái và loot của tầng giữ nguyên.
+- **Phòng boss** của bọ cạp là phòng boss bình thường (trống, không cột / đồ trang trí / bẫy). Trước khi vào chỉ thấy một cái hố tối giữa phòng; đóng cổng thì hiện banner "BEHOLD — BOSS CHIEFTAIN EMERGES!" và thanh máu boss như Necromancer / Warg Rider (tên trên thanh: "CHIMERA SCORPION — <DẠNG> FORM"), bọ cạp trồi lên từ hố kèm vòng băng gây sát thương quanh hố.
+- **Luôn di chuyển**: giữa các đòn, bọ cạp bò vòng quanh người chơi ở khoảng cách riêng của từng dạng (MÁU áp sát, ĐỘC / ĐẤT tầm trung, HƯ KHÔNG đứng xa), thỉnh thoảng đổi chiều, đụng tường thì quay lại, không bò ra khỏi phòng; nhún nhẹ theo bước chân.
 - **Kỹ năng đổi dạng**: cứ ~9 giây (dưới 50% máu: ~6.5 giây) bọ cạp loé sáng rồi đổi sang dạng khác; tên dạng trên thanh máu và ánh sáng quanh nó đổi màu theo. Mỗi dạng có 2 đòn riêng, đòn nào cũng có vùng / đường đỏ báo trước:
   - **VOID** (tím): *Chui đất* - lặn xuống hố, vết đất bám theo người chơi rồi trồi lên ngay dưới chân; *Cầu hư không* - bắn một vòng cầu ra mọi hướng (đụng tường thì vỡ).
   - **VENOM** (xanh lá): *Phun độc* - 3 cục độc rơi thành vũng, đứng trong vũng mất máu theo nhịp; *Chích đuôi* - đâm thẳng về phía người chơi ở gần.
   - **QUAKE** (hổ phách): *Động đất* - 3 vòng chấn động nở ra quanh nó (đứng xa thì tránh được); *Mưa đá* - đá rơi vào các điểm quanh người chơi (bóng đen báo trước).
   - **BLOOD** (đỏ): *Đập vuốt* - dựng vuốt rồi đập xuống vùng tròn quanh mình; *Lao tới* - lao thẳng một đoạn dài theo đường báo trước, đụng tường thì dừng.
-- **Cuồng nộ** dưới 50% máu: banner "THE SCORPION GROWS FRENZIED!", đổi dạng nhanh hơn, nghỉ giữa các đòn ngắn hơn.
-- **Chỉ số**: máu và sát thương tăng theo tầng như boss (`EnemyFloorBalance`; tầng 2 khoảng 63 máu). Hạ được thì nó chui ngược xuống hố, phòng mở cửa, rơi **18–24 xu** (`BalanceConfig.COIN_REWARDS["scorpion"]`) và một món đồ theo seed.
+- **Cuồng nộ** dưới 50% máu: banner "THE SCORPION GROWS FRENZIED!", đổi dạng nhanh hơn, nghỉ giữa các đòn ngắn hơn, bò nhanh hơn.
+- **Chỉ số** (`Scene/Balance/Bosses/scorpion.tres`, ngang Warg Rider): máu gốc 50 (tầng 2: 83), sát thương 2, tốc độ 52 (cuồng nộ 68), tăng theo tầng như các boss khác. Hạ được thì nó chui ngược xuống hố, phòng mở, hiện **cổng xuống tầng + 2 rương boss**, rơi **35–45 xu** (`BalanceConfig.COIN_REWARDS["scorpion"]`) và một món đồ theo seed.
 - **Combat Replay khớp**: mọi đòn, thời gian đổi dạng và hoạt ảnh chạy theo khung vật lý (không Timer / Tween), RNG theo seed run + tầng.
-- **Hình ảnh**: `Assets/Character/Scorpion/` - 7 sprite sheet (lưới 8 cột, khung 120x120, 10 khung/giây) từ 7 GIF bọ cạp. **Credit: Pozac** - commercial use (xem `CREDITS.txt`).
+- **Hình ảnh**: `Assets/Character/Scorpion/` - 7 sprite sheet (lưới 8 cột, khung 120x120, 10 khung/giây) từ 7 GIF bọ cạp. **Credit: Pozac** - commercial use (xem `CREDITS.txt`). Ảnh boss trong README: `docs/images/boss_scorpion.png`.
 - **Mã**: `Scene/Enemies/Boss/Scorpion/scorpion_boss.gd` (bọ cạp, dựng hoàn toàn bằng code), `scorpion_hazard.gd` (vùng báo trước, vũng độc, vòng chấn động, đá rơi, cầu hư không).
-- **Kiểm thử**: bộ mới `test_scorpion` **29/29** (SC-01 → 28 + SC-99: phòng trống không cột / đồ trang trí / bẫy (20 tầng thử + tầng thật), banner riêng, bò quanh người chơi chứ không đứng yên, không có ở tầng 1, chọn phòng ổn định theo seed, thay quái thường, chỉ số theo tầng, hố trước khi vào, trồi lên + thanh máu, đổi dạng, từng đòn trúng khi đứng yên và trượt khi né, dưới đất không bị đánh, cuồng nộ, chết + mở cửa + rơi xu / đồ, cùng seed thì 20 giây giống hệt nhau, file save thật không bị đụng). Đã thêm vào `run_tests.bat` (bước 7/30). `test_enemy_floor_balance` kiểm thêm máu / sát thương của bọ cạp.
+- **Kiểm thử**: bộ mới `test_scorpion` **26/26** (SC-01 → 25 + SC-99: lịch boss theo seed - tầng chia hết cho 3 là King, không lặp tầng trước, đủ 3 boss kể cả tầng 1, bọ cạp ~1/3 số tầng; chọn boss không đổi bản đồ; phòng boss trống; bọ cạp nằm trong phòng boss và là active_boss; chỉ số từ `.tres`; hố trước khi vào; trồi lên + banner + thanh máu; bò quanh người chơi; đổi dạng; từng đòn trúng khi đứng yên và trượt khi né; dưới đất không bị đánh; cuồng nộ; chết → mở phòng + cổng + 2 rương + xu + đồ; cùng seed thì 20 giây giống hệt nhau; file save thật không bị đụng). Đã thêm vào `run_tests.bat` (bước 7/30). `test_enemy_floor_balance` và `issue75_progression_scenarios` dùng lịch boss mới.
 
 ---
 
