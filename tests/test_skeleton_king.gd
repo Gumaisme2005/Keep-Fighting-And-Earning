@@ -74,6 +74,14 @@ func _test_floor_rotation_and_layout() -> void:
 		"SK-02b: Enabled combat variants leave Skeleton King metadata NONE with zero variant pillars")
 	g3.get_parent().free()
 
+## GameUI và HUD riêng của nhân vật (CanvasLayer).
+func _hud_layers() -> Array:
+	var out: Array = []
+	for n in get_tree().get_nodes_in_group("game_ui"):
+		if n is CanvasLayer:
+			out.append(n)
+	return out
+
 ## Số khung vật lý đã ghi cho replay (khung đứng yên được gộp bằng "repeat").
 func _recorded_ticks() -> int:
 	var n := 0
@@ -115,6 +123,9 @@ func _test_intro_cutscene(gen: TileMap, king: Node2D, room: Rect2i, player: Node
 	_check(not player.is_physics_processing() and not player.is_processing_unhandled_input() and player.has_meta("_cutscene_locked")
 		and king.crystals.is_empty() and announced[0] == 0 and king.room_manager._boss_plays_intro(),
 		"SK-INTRO-05: During the intro the hero is frozen, no crystals, no boss bar or generic boss banner yet")
+	var huds := _hud_layers()
+	_check(not huds.is_empty() and huds.all(func(l): return not l.visible and not l.is_processing_unhandled_input()),
+		"SK-INTRO-05b: The whole HUD is hidden (and its hotkeys off) while the cutscene plays", "%d layer(s)" % huds.size())
 	await _frames(int(0.9 * 60))
 	var walked: float = player.global_position.distance_to(p0)
 	_check(walked > 18.0 and walked < 26.0 and player.global_position.distance_to(gen.to_global(gen.map_to_local(room.get_center()))) < p0.distance_to(gen.to_global(gen.map_to_local(room.get_center()))),
@@ -152,6 +163,8 @@ func _test_intro_cutscene(gen: TileMap, king: Node2D, room: Rect2i, player: Node
 		and announced[0] == 1 and _recorded_ticks() <= rec_frozen + 2,
 		"SK-INTRO-13: Control returns, the boss bar appears once, and no replay frames were recorded during the intro",
 		"recorded ticks %d -> %d -> %d" % [rec_before, rec_frozen, _recorded_ticks()])
+	_check(huds.all(func(l): return is_instance_valid(l) and l.visible and l.is_processing_unhandled_input()),
+		"SK-INTRO-13b: The HUD comes back (with the boss bar) when the fight starts")
 	await _frames(2)
 	_check(get_tree().root.find_child("SkeletonKingIntroLayer", true, false) == null and not is_instance_valid(intro)
 		and get_tree().root.find_child("SpeechBubble", true, false) == null,
