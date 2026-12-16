@@ -1,5 +1,5 @@
 extends Node2D
-## Đòn đánh / cảnh báo của mini boss bọ cạp. Một node = một thứ trên sân:
+## Đòn đánh / cảnh báo của boss bọ cạp (Chimera Scorpion). Một node = một thứ trên sân:
 ##   telegraph_circle / telegraph_line  vùng sắp bị đánh (đỏ nhạt, đầy dần theo thời gian), không gây sát thương
 ##   glob    cục độc bay vòng cung tới điểm đích rồi thành puddle
 ##   puddle  vũng độc: đứng trong đó mất máu theo nhịp
