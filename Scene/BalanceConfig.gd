@@ -66,6 +66,7 @@ static var BOSS_RESOURCES: Dictionary = {
 	"orc_rider": preload("res://Scene/Balance/Bosses/orc_rider.tres"),
 	"skeleton_king": preload("res://Scene/Balance/Bosses/skeleton_king.tres"),
 	"scorpion": preload("res://Scene/Balance/Bosses/scorpion.tres"),
+	"orc_warlord": preload("res://Scene/Balance/Bosses/orc_warlord.tres"),
 }
 
 static var BOSS_STATS: Dictionary = _build_boss_stats()
@@ -228,6 +229,10 @@ static func _build_boss_stats() -> Dictionary:
 		"scorpion": {
 			"title": "CHIMERA SCORPION",
 			"hp": 50, "speed": 52.0, "damage": 2, "speed_enraged": 68.0
+		},
+		"orc_warlord": {
+			"title": "GORZAK THE RED CLEAVER",
+			"hp": 55, "speed": 46.0, "damage": 3, "speed_enraged": 58.0, "minion_cap": 4
 		}
 	}
 	for bid in BOSS_RESOURCES:
@@ -265,7 +270,8 @@ static var COIN_REWARDS: Dictionary = {
 	"necromancer": [30, 40],
 	"orc_rider": [35, 45],
 	"skeleton_king": [50, 65],
-	"scorpion": [35, 45]          # Chimera Scorpion - boss cuối tầng ngẫu nhiên như Necromancer / Orc Rider
+	"scorpion": [35, 45],         # Chimera Scorpion - boss cuối tầng ngẫu nhiên như Necromancer / Orc Rider
+	"orc_warlord": [38, 48]       # Gorzak, Orc Warlord - boss cuối tầng ngẫu nhiên
 }
 const COIN_DEFAULT_REWARD: Array = [1, 2]
 const COIN_SUMMONED_REWARD: int = 1   # lính do boss triệu hồi chỉ rơi 1 xu (chống farm)
