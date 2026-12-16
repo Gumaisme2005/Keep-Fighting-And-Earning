@@ -150,9 +150,12 @@ The game features 9 playable heroes. All base statistics below match `Scene/Bala
 
 | Portrait | Boss | Floor Schedule | Base HP | Speed (px/s) | Encounter Mechanics |
 | :---: | :--- | :---: | :---: | :---: | :--- |
-| <img src="docs/images/boss_necromancer.png" width="60" height="60" alt="Necromancer" /> | **Necromancer of Dol Guldur** | Odd floors (1, 5, 7, ...) | 45 | 55.0 | Multi-phase caster firing dark projectiles, raising Skeleton minions, and triggering poison nova columns. |
-| <img src="docs/images/boss_orc_rider.png" width="60" height="60" alt="Orc Rider" /> | **Warg Rider Chieftain** | Even floors (2, 4, 8, ...) | 50 | 75.0 | Heavy cavalry chieftain with wide melee cleaves, telegraphed high-speed charges, and spinning strikes. |
+| <img src="docs/images/boss_necromancer.png" width="60" height="60" alt="Necromancer" /> | **Necromancer of Dol Guldur** | Seeded random on non-milestone floors | 45 | 55.0 | Multi-phase caster firing dark projectiles, raising Skeleton minions, and triggering poison nova columns. |
+| <img src="docs/images/boss_orc_rider.png" width="60" height="60" alt="Orc Rider" /> | **Warg Rider Chieftain** | Seeded random on non-milestone floors | 50 | 75.0 | Heavy cavalry chieftain with wide melee cleaves, telegraphed high-speed charges, and spinning strikes. |
 | <img src="docs/images/boss_skeleton_king.png" width="60" height="60" alt="Skeleton King" /> | **Skeleton King of the Barrow-Downs** | Milestone floors (3, 6, 9, ...) | 60 (+15/tier) | 0.0 (Arena Overlord) | Fixed arena boss protected by Soul Crystals (5 crystals to defeat), sweeping laser volleys, enemy summons, and sub-50% HP enrage. |
+| <img src="docs/images/boss_scorpion.png" width="60" height="60" alt="Chimera Scorpion" /> | **Chimera Scorpion** | Seeded random on non-milestone floors | 50 | 52.0 (68.0 enraged) | Bursts out of a pit, circles the player and shifts between Void / Venom / Quake / Blood forms every ~9 s (6.5 s below 50% HP), each with two telegraphed attacks: burrow ambush & void orbs, venom spit & tail sting, quake rings & falling rocks, claw smash & blood rush. Sprites: Pozac (commercial use). |
+
+On floors that are not a multiple of 3, the floor boss is picked from Necromancer, Warg Rider and Chimera Scorpion by the run seed (`DungeonSpawner.floor_boss_id`): the same seed always gives the same bosses, and a floor never repeats the boss of the floor right before it.
 
 ---
 
