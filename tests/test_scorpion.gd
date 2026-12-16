@@ -1,13 +1,15 @@
 extends Node
-## Mini boss Chimera Scorpion: chọn phòng theo seed (bản đồ không đổi), trồi lên từ hố, thanh máu boss,
+## Boss Chimera Scorpion: là một trong các boss cuối tầng chọn ngẫu nhiên theo seed (cùng Necromancer / Orc Rider,
+## tầng chia hết cho 3 vẫn là Skeleton King), trồi lên từ hố trong phòng boss, thanh máu boss, bò quanh người chơi,
 ## đổi dạng theo thời gian, 8 đòn (trúng khi đứng trong vùng báo trước, trượt khi đứng ngoài), nổi điên,
-## chết thì rơi xu + đồ và mở phòng, và chạy lại cùng seed thì ra đúng cùng một chuỗi đòn.
+## chết thì mở phòng, hiện cổng + 2 rương boss, rơi xu + đồ, và chạy lại cùng seed thì ra đúng cùng một chuỗi đòn.
 
 const SaveGuard = preload("res://tests/save_guard.gd")
 const WORLD_SCENE := preload("res://world.tscn")
 const Scorpion := preload("res://Scene/Enemies/Boss/Scorpion/scorpion_boss.gd")
 const Spawner := preload("res://Scene/Map/DungeonSpawner.gd")
 const FloorBalance := preload("res://Scene/Balance/EnemyFloorBalance.gd")
+const BalanceData := preload("res://Scene/BalanceConfig.gd")
 
 var passed := 0
 var failed := 0
@@ -25,9 +27,9 @@ func _frames(n: int) -> void:
 		await get_tree().physics_frame
 
 func _ready() -> void:
-	print("\n=== CHIMERA SCORPION MINI BOSS TESTS ===")
+	print("\n=== CHIMERA SCORPION BOSS TESTS ===")
 	var save_guard = SaveGuard.new()
-	_test_room_selection()
+	_test_schedule()
 	await _test_fight()
 	await _test_determinism()
 	save_guard.restore()
@@ -35,50 +37,67 @@ func _ready() -> void:
 	print("[SUMMARY] CHIMERA SCORPION: %d PASSED | %d FAILED" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
-func _make_gen(seed_text: String, level: int) -> TileMap:
-	var world = WORLD_SCENE.instantiate()
-	var gen: TileMap = world.get_node("TileMap")
-	gen.map_seed = seed_text
-	gen.current_level = level
-	gen.generate_dungeon()
-	return gen
+## Seed đầu tiên (prefix-0, prefix-1, ...) mà boss tầng level là bọ cạp.
+func _seed_with_scorpion(prefix: String, level: int) -> String:
+	for i in range(200):
+		var seed_text := "%s-%d" % [prefix, i]
+		if Spawner.floor_boss_id(seed_text, level) == "scorpion":
+			return seed_text
+	return ""
 
-func _test_room_selection() -> void:
-	var ok_floor1 := true
-	var ok_pick := true
-	var ok_stable := true
+func _test_schedule() -> void:
+	var ok_rules := true
+	var rule_detail := ""
+	var counts := {"necromancer": 0, "orc_rider": 0, "scorpion": 0}
+	var floor1 := {}
+	var non_king := 0
+	for n in range(60):
+		var seed_text := "SCHED-%d" % n
+		var previous := ""
+		for lv in range(1, 10):
+			var id := Spawner.floor_boss_id(seed_text, lv)
+			if lv % 3 == 0:
+				if id != "skeleton_king":
+					ok_rules = false
+					rule_detail = "%s floor %d: %s" % [seed_text, lv, id]
+			else:
+				non_king += 1
+				if not counts.has(id) or id == previous:
+					ok_rules = false
+					rule_detail = "%s floor %d: %s after %s" % [seed_text, lv, id, previous]
+				else:
+					counts[id] += 1
+				if lv == 1:
+					floor1[id] = true
+			ok_rules = ok_rules and Spawner.floor_boss_id(seed_text, lv) == id
+			previous = id
+	_check(ok_rules, "SC-01: Every 3rd floor is still the Skeleton King; other floors pick Necromancer / Orc Rider / Scorpion, never the previous floor's boss",
+		rule_detail)
+	var share := float(counts["scorpion"]) / float(non_king)
+	_check(floor1.size() == 3 and counts["necromancer"] > 0 and counts["orc_rider"] > 0 and share > 0.2 and share < 0.5,
+		"SC-02: All three bosses turn up (also on floor 1); the scorpion is about a third of the non-King floors",
+		"necro %d, orc %d, scorpion %d (%.0f%%)" % [counts["necromancer"], counts["orc_rider"], counts["scorpion"], share * 100.0])
+	# chọn boss không đụng tới RNG / kế hoạch sinh bản đồ; phòng boss vốn trống (không cột, đồ trang trí, bẫy)
 	var ok_rng := true
-	var ok_arena := true
-	var arena_detail := ""
-	var others_dressed := 0
-	for seed_text in ["ALOALO1234", "SC-A", "SC-B", "SC-C"]:
-		for lv in range(1, 7):
-			var gen := _make_gen(seed_text, lv)
+	var arena := ""
+	for seed_text in ["ALOALO1234", "SC-A", "SC-B"]:
+		for lv in [1, 2, 4, 5]:
+			var world = WORLD_SCENE.instantiate()
+			var gen: TileMap = world.get_node("TileMap")
+			gen.map_seed = seed_text
+			gen.current_level = lv
+			gen.generate_dungeon()
 			var state_before: int = gen.rng.state
 			var plan_before := str(gen.planned_enemy_spawns)
-			var pick := Spawner.pick_scorpion_room(gen)
-			ok_rng = ok_rng and gen.rng.state == state_before and str(gen.planned_enemy_spawns) == plan_before
-			if lv < 2:
-				ok_floor1 = ok_floor1 and pick == -1
-			else:
-				ok_pick = ok_pick and pick > 0 and gen.room_types[pick] == gen.RoomType.COMBAT and pick != gen.skeleton_king_room_index \
-					and not (gen.planned_enemy_spawns[pick] as Array).is_empty()
-				ok_stable = ok_stable and Spawner.pick_scorpion_room(gen) == pick
-				gen.Painter.clear_mini_boss_arena(gen, pick)        # như lúc dựng tầng
-				var problem := _arena_problem(gen, pick)
-				if problem != "":
-					ok_arena = false
-					arena_detail = "%s floor %d: %s" % [seed_text, lv, problem]
-				for i in range(1, gen.generated_rooms.size()):
-					if i != pick and gen.room_types[i] == gen.RoomType.COMBAT and _arena_problem(gen, i) != "":
-						others_dressed += 1
-			gen.get_parent().free()
-	_check(ok_floor1, "SC-01: No scorpion on floor 1")
-	_check(ok_pick, "SC-02: From floor 2, one combat room per floor is picked (never the start, treasure or boss room)")
-	_check(ok_stable and ok_rng, "SC-03: The pick is stable and uses its own RNG (enemy plans and generator RNG unchanged)")
-	_check(ok_arena and others_dressed > 0,
-		"SC-26: The scorpion room is an empty arena like a boss room (no stone pillars, decorations or spike traps); other rooms keep theirs",
-		arena_detail if arena_detail != "" else "%d other dressed rooms" % others_dressed)
+			var id: String = gen.get_floor_boss_id()
+			ok_rng = ok_rng and id == Spawner.floor_boss_id(seed_text, lv) and gen.rng.state == state_before and str(gen.planned_enemy_spawns) == plan_before
+			var boss_idx: int = gen.room_types.find(gen.RoomType.BOSS)
+			var problem := _arena_problem(gen, boss_idx)
+			if problem != "":
+				arena = "%s floor %d: %s" % [seed_text, lv, problem]
+			world.free()
+	_check(ok_rng and arena == "", "SC-03: Picking the boss uses its own RNG (same seed -> same boss, map / enemy plans unchanged); the boss room is an empty arena",
+		arena)
 
 ## "" nếu phòng trống trơn: không ô tường (cột đá), không đồ trang trí, không bẫy gai trong phòng.
 func _arena_problem(gen: TileMap, room_index: int) -> String:
@@ -128,6 +147,18 @@ func _attack(sc: Node, player: Node2D, form: int, attack: String, hero_offset: V
 	await _frames(2)
 	return before - _player_total(player)
 
+## Một trong 4 hướng (phải / trái / dưới / trên) cách from dist px mà còn nhiều chỗ nhất trong phòng.
+func _far_offset(room_world: Rect2, from: Vector2, dist: float) -> Vector2:
+	var best := Vector2(0, dist)
+	var best_room := -INF
+	for d in [Vector2(dist, 0), Vector2(-dist, 0), Vector2(0, dist), Vector2(0, -dist)]:
+		var p: Vector2 = from + d
+		var room_left := minf(minf(p.x - room_world.position.x, room_world.end.x - p.x), minf(p.y - room_world.position.y, room_world.end.y - p.y))
+		if room_left > best_room:
+			best_room = room_left
+			best = d
+	return best
+
 func _clear_hazards(sc: Node) -> void:
 	for h in sc.hazards:
 		if is_instance_valid(h):
@@ -135,34 +166,34 @@ func _clear_hazards(sc: Node) -> void:
 	sc.hazards.clear()
 
 func _test_fight() -> void:
+	var seed_text := _seed_with_scorpion("SC-FIGHT", 2)
 	GameManager.set_character_by_index(2)
-	GameManager.start_new_run("ALOALO1234", false, [])
+	GameManager.start_new_run(seed_text, false, [])
 	GameManager.current_level = 2
 	var world = WORLD_SCENE.instantiate()
 	add_child(world)
 	await _frames(4)
 	var gen: TileMap = world.get_node("TileMap")
-	var idx: int = gen.scorpion_room_index
-	_check(idx > 0, "SC-04: Floor 2 has a scorpion room", "room %d" % idx)
-	if idx <= 0:
-		world.queue_free()
-		return
+	var idx: int = gen.room_types.find(gen.RoomType.BOSS)
 	var manager = gen.room_managers[idx]
-	var sc = manager.enemies[0] if manager.enemies.size() > 0 else null
-	_check(manager.enemies.size() == 1 and sc != null and sc.get_script() == Scorpion and sc.is_in_group("enemies"),
-		"SC-05: The scorpion replaces the room's regular enemies", "%d in room" % manager.enemies.size())
+	var sc = manager.enemies[0] if manager.enemies.size() == 1 else null
+	var room_world := Rect2(gen.to_global(Vector2(manager.room_rect.position) * 16.0), Vector2(manager.room_rect.size) * 16.0)
+	_check(sc != null and sc.get_script() == Scorpion and manager.is_boss_room and gen.active_boss == sc
+		and sc.is_in_group("enemies") and sc.is_in_group("boss") and room_world.has_point(sc.global_position),
+		"SC-04: When the seed picks it, the scorpion is the floor boss in the boss room", "%s floor 2" % seed_text)
 	if sc == null:
 		world.queue_free()
 		return
-	_check(sc.max_hp == FloorBalance.health(Scorpion.BASE_HP, 2, true) and sc.hp == sc.max_hp
-		and sc.damage == Scorpion.BASE_DAMAGE + FloorBalance.damage_bonus(2) and sc.armor_piercing == FloorBalance.penetration(2),
-		"SC-06: Stats scale with the floor like a boss", "hp %d dmg %d" % [sc.max_hp, sc.damage])
+	var cfg: Dictionary = BalanceData.get_boss_stats("scorpion")
+	_check(sc.max_hp == FloorBalance.health(int(cfg["hp"]), 2, true) and sc.hp == sc.max_hp and sc.max_hp == 83
+		and sc.damage == int(cfg["damage"]) + FloorBalance.damage_bonus(2) and sc.armor_piercing == FloorBalance.penetration(2)
+		and sc.move_speed == float(cfg["speed"]) and BalanceData.is_boss_reward("scorpion"),
+		"SC-05: Boss stats from Scene/Balance/Bosses/scorpion.tres, scaled by floor like the other bosses", "hp %d dmg %d" % [sc.max_hp, sc.damage])
 	var hp0: int = sc.hp
 	sc.take_damage(5)
 	_check(sc.anim_name == "pit" and sc.untargetable and sc.hp == hp0 and sc.hurtbox.get_child(0).disabled,
-		"SC-07: Before the room seals there is only a dark pit (untargetable)")
+		"SC-06: Before the room seals there is only a dark pit (untargetable)")
 
-	var room_world := Rect2(gen.to_global(Vector2(manager.room_rect.position) * 16.0), Vector2(manager.room_rect.size) * 16.0)
 	var arena_problem := _arena_problem(gen, idx)
 	var traps_in_room := 0
 	for n in gen.get_children():
@@ -185,27 +216,22 @@ func _test_fight() -> void:
 	sc.set_meta("home", sc.global_position)
 	player.global_position = sc.global_position + Vector2(0, 150)
 	manager.lock_room()
-	var horde_banner := false
-	for ui in get_tree().get_nodes_in_group("game_ui"):
-		if "banner_label" in ui and ui.banner_label != null and ui.banner_label.text.contains("HORDE"):
-			horde_banner = true
 	await _frames(2)
-	var scorpion_banner := false
+	var boss_banner := false
 	for ui in get_tree().get_nodes_in_group("game_ui"):
-		if "banner_label" in ui and ui.banner_label != null and ui.banner_label.text.contains("CHIMERA SCORPION"):
-			scorpion_banner = true
-	_check(arena_problem == "" and traps_in_room == 0 and scorpion_banner and not horde_banner,
-		"SC-28: In the real floor its room is empty (no pillars, decorations, spike traps) and sealing it shows the scorpion's own banner (not \"vanquish the horde\")",
+		if "banner_label" in ui and ui.banner_label != null and ui.banner_label.text.contains("BOSS CHIEFTAIN EMERGES"):
+			boss_banner = true
+	_check(sc.is_active and sc.awakened and sc.action == "emerge" and announced[0] == 1 and sc.untargetable
+		and boss_banner and arena_problem == "" and traps_in_room == 0,
+		"SC-07: Sealing the empty boss room: it bursts out of the pit, the boss bar and \"BOSS CHIEFTAIN EMERGES\" show like the other bosses",
 		"traps %d %s" % [traps_in_room, arena_problem])
-	_check(sc.is_active and sc.awakened and sc.action == "emerge" and announced[0] == 1 and sc.untargetable,
-		"SC-08: Sealing the room makes it burst out of the pit and shows the boss bar")
 	var waited := 0
 	while sc.action == "emerge" and waited < 400:
 		await _frames(1)
 		waited += 1
 	_check(not sc.untargetable and sc.form == Scorpion.Form.VOID and sc.anim_name == "void_idle"
 		and bar_names.size() > 0 and bar_names[-1].contains("VOID"),
-		"SC-09: After emerging it can be hit and starts in VOID form", bar_names[-1] if bar_names.size() > 0 else "")
+		"SC-08: After emerging it can be hit and starts in VOID form", bar_names[-1] if bar_names.size() > 0 else "")
 
 	# giữa các đòn: bò vòng quanh người chơi, không đứng yên
 	sc.form_timer = 999.0
@@ -232,7 +258,7 @@ func _test_fight() -> void:
 			orbit_flips += 1
 			last_dir = sc._orbit_dir
 	_check(path > 150.0 and moving > roam_frames * 0.8 and min_gap > 30.0 and in_room and orbit_flips > 0,
-		"SC-27: Between attacks it keeps crawling around the player (not standing still), keeps its distance and stays in the room",
+		"SC-09: Between attacks it keeps crawling around the player (not standing still), keeps its distance and stays in the room",
 		"%.0f px in 5 s, moving %d%% of the time, closest %.0f px, %d turns" % [path, roundi(moving * 100.0 / roam_frames), min_gap, orbit_flips])
 
 	# đổi dạng theo thời gian
@@ -249,11 +275,13 @@ func _test_fight() -> void:
 
 	# từng đòn: trúng trong vùng, trượt ngoài vùng
 	var F := Scorpion.Form
+	# chỗ đứng xa (ngoài tầm vòng chấn động) nhưng vẫn trong phòng: phòng khoá sẽ kéo người chơi ở ngoài vào lại
+	var far := _far_offset(room_world, sc.get_meta("home"), 140.0)
 	# [mã, dạng, đòn, chỗ đứng khi trúng, chỗ đứng khi né, bước né sau khi vùng báo trước hiện, mô tả]
 	var cases := [
 		["SC-11", F.POISON, "spit", Vector2(0, 90), Vector2(0, 90), Vector2(110, 0), "Venom spit: puddles where you stood - stay and you are hurt, step away and you are not"],
 		["SC-12", F.POISON, "sting", Vector2(0, 55), Vector2(0, 55), Vector2(60, 0), "Tail sting hits along its warned line; stepping aside dodges it"],
-		["SC-13", F.EARTH, "quake", Vector2(0, 80), Vector2(0, 160), Vector2.ZERO, "Quake rings hit within their reach, not beyond"],
+		["SC-13", F.EARTH, "quake", Vector2(0, 80), far, Vector2.ZERO, "Quake rings hit within their reach, not beyond"],
 		["SC-14", F.EARTH, "rocks", Vector2(0, 100), Vector2(0, 100), Vector2(130, 0), "Falling rocks land where you stood; moving away dodges them"],
 		["SC-15", F.BLOOD, "smash", Vector2(0, 45), Vector2(0, 95), Vector2.ZERO, "Claw smash hits around it only"],
 		["SC-16", F.BLOOD, "rush", Vector2(0, 100), Vector2(0, 100), Vector2(90, 0), "Blood rush hits along its warned line; stepping out of the line dodges it"],
@@ -290,7 +318,7 @@ func _test_fight() -> void:
 	sc.take_damage(sc.hp - int(sc.max_hp * 0.5) + 1)
 	_check(sc.enraged and sc.form_timer <= 1.0 and sc.hp < sc.max_hp * 0.5, "SC-20: Below half HP it grows frenzied and shifts sooner")
 
-	# chết: xu, đồ, mở phòng, thanh máu tắt
+	# chết: xu, đồ, mở phòng, cổng xuống tầng + 2 rương boss
 	_clear_hazards(sc)
 	var coins_before: int = GameManager.coins
 	var items_before := get_tree().get_nodes_in_group("world_items").size()
@@ -302,8 +330,15 @@ func _test_fight() -> void:
 		waited += 1
 	await _frames(4)
 	var coin_pickups := get_tree().get_nodes_in_group("coin_pickups").size()
-	_check(not is_instance_valid(sc) and manager.is_cleared and not manager.is_locked,
-		"SC-22: The room opens once it sinks back into the pit")
+	var portals := 0
+	var chests := 0
+	for child in gen.get_children():
+		if child.scene_file_path == "res://Scene/Map/portal.tscn":
+			portals += 1
+		if child.get("is_boss_chest") == true:
+			chests += 1
+	_check(not is_instance_valid(sc) and manager.is_cleared and not manager.is_locked and portals == 1 and chests == 2,
+		"SC-22: Once it sinks back into the pit the room opens, the descent portal and 2 boss chests appear", "portal %d chests %d" % [portals, chests])
 	_check(GameManager.coins > coins_before or coin_pickups > 0, "SC-23: It drops coins", "coins %d -> %d, pickups %d" % [coins_before, GameManager.coins, coin_pickups])
 	_check(get_tree().get_nodes_in_group("world_items").size() > items_before, "SC-24: It drops an item")
 	world.queue_free()
@@ -312,18 +347,18 @@ func _test_fight() -> void:
 ## Cùng seed, cùng vị trí người chơi: đúng cùng chuỗi dạng / đòn (Combat Replay khớp).
 func _record_run() -> Array:
 	GameManager.set_character_by_index(2)
-	GameManager.start_new_run("SC-DETERMINISM", false, [])
-	GameManager.current_level = 3
+	GameManager.start_new_run(_seed_with_scorpion("SC-DETERMINISM", 4), false, [])
+	GameManager.current_level = 4
 	var world = WORLD_SCENE.instantiate()
 	add_child(world)
 	await _frames(4)
 	var gen: TileMap = world.get_node("TileMap")
 	var trace: Array = []
-	if gen.scorpion_room_index <= 0:
+	var manager = gen.room_managers[gen.room_types.find(gen.RoomType.BOSS)]
+	var sc = manager.enemies[0]
+	if sc.get_script() != Scorpion:
 		world.queue_free()
 		return trace
-	var manager = gen.room_managers[gen.scorpion_room_index]
-	var sc = manager.enemies[0]
 	var player: Node2D = gen._resolve_player_node()
 	player.max_hp = 9999
 	player.hp = 9999
