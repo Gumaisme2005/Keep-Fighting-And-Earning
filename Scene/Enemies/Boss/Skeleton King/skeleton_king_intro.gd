@@ -12,6 +12,7 @@ extends Node
 signal finished
 
 const SpeechBubble = preload("res://Scene/UI/SpeechBubble.gd")
+const CutsceneUtil = preload("res://Scene/Cutscene/CutsceneUtil.gd")
 
 const LINE_WONDER := "Hửm...? Sao chỗ tường này lại bị mất một mảng?"
 const LINE_SHOCK := "C-cái gì thế kia?!"
@@ -221,32 +222,12 @@ func _exit_tree() -> void:
 		_unfreeze_hero()
 
 # ------------------------------------------------------------------ HUD
-## Ẩn toàn bộ HUD trong lúc cutscene: GameUI (máu, seed, xu, hotbar, nhãn kỹ năng, bản đồ, banner...) và
-## các HUD riêng của nhân vật (vd. túi bảo bối của Doraemon). Phím tắt của GameUI (túi đồ, bỏ đồ, bản đồ...)
-## cũng tạm tắt. Menu tạm dừng nằm ở lớp khác nên vẫn dùng được.
+## Ẩn toàn bộ HUD trong lúc cutscene (xem CutsceneUtil); menu tạm dừng nằm ở lớp khác nên vẫn dùng được.
 func _hide_hud() -> void:
-	var layers: Array = []
-	for n in get_tree().get_nodes_in_group("game_ui"):
-		if n is CanvasLayer:
-			layers.append(n)
-	if is_instance_valid(hero):
-		for n in hero.find_children("*", "CanvasLayer", true, false):
-			layers.append(n)
-	for l in layers:
-		var cl := l as CanvasLayer
-		if cl == layer or not cl.visible or _hidden_ui.any(func(r): return r.ref.get_ref() == cl):
-			continue
-		_hidden_ui.append({"ref": weakref(cl), "visible": cl.visible, "unhandled": cl.is_processing_unhandled_input()})
-		cl.visible = false
-		cl.set_process_unhandled_input(false)
+	_hidden_ui = CutsceneUtil.hide_hud(get_tree(), hero, layer)
 
 func _restore_hud() -> void:
-	for r in _hidden_ui:
-		var cl = r.ref.get_ref()
-		if is_instance_valid(cl):
-			cl.visible = bool(r.visible)
-			cl.set_process_unhandled_input(bool(r.unhandled))
-	_hidden_ui.clear()
+	CutsceneUtil.restore_hud(_hidden_ui)
 
 # ------------------------------------------------------------------ hero
 func _freeze_hero() -> void:
