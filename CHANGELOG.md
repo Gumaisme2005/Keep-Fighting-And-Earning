@@ -4,6 +4,14 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-17] — Sửa Lỗi Crash Boss Chimera Scorpion Khi Nổi Điên Giữa Đòn Rocks (#119)
+
+- **Sửa lỗi `Out of bounds get index '5'` trong `_step_rocks()`** (`Scene/Enemies/Boss/Scorpion/scorpion_boss.gd`): cố định số lượng đá rơi theo `targets.size()` thay vì tính lại `count := 7 if enraged else 5` ở mỗi khung, tránh truy cập ngoài biên mảng khi boss chuyển sang Phase 2 (`enraged`) lúc đang thực hiện kỹ năng Rocks.
+- **Khóa trạng thái `enraged` theo từng đòn đánh (`_action_enraged`)**: chụp trạng thái `enraged` trong `_start()` để các đòn nhiều pha (`spit`, `quake`, `rocks`, `smash`, `rush`, `burrow`, `orbs`) luôn giữ nguyên thông số khớp với vùng cảnh báo đã tạo ban đầu.
+- **Kiểm thử**: mở rộng `test_scorpion` (**30/30**, bổ sung `SC-26` → `SC-29`) xác minh nổi điên giữa đòn Rocks (`41/83 HP`, sinh đủ 5 đá không lỗi), Rocks khi đã Enraged (sinh đủ 7 đá), Quake giữ đúng bán kính telegraph khi nổi điên giữa đòn, và không phát sinh runtime script error.
+
+---
+
 ## [2026-12-17] — Cân Bằng Boss Gorzak (Orc Warlord): Rút Ngắn Telegraph Duration (#118)
 
 - **Rút ngắn thời gian cảnh báo (Telegraph Duration)** để tăng áp lực giao tranh và yêu cầu phản xạ nhanh hơn khi đấu Gorzak (`Scene/Balance/Bosses/orc_warlord.tres`, `Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd`, `orc_warlord_hazard.gd`):
