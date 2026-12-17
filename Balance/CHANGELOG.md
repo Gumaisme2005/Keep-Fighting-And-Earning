@@ -2,7 +2,7 @@
 
 ## [v1.0] — 2026-11-09
 
-**Trạng thái:** Proposed 
+**Trạng thái:** Proposed  
 **Chi tiết:** [`proposals/balance-v1.0_2026-11-09.md`](proposals/balance-v1.0_2026-11-09.md)
 
 Đề xuất cân bằng cho tầng 1–6, gồm 5 thay đổi:
@@ -13,6 +13,7 @@
 4. **Đường cong quái:** tăng máu và sát thương quái theo tầng, thêm xuyên giáp từ tầng 4, giảm mật độ quái mỗi phòng.
 5. **Perk và giáp:** đặt trần cho Cuồng Chiến, chí mạng, Chain Lightning và giáp, làm chậm hồi giáp.
 
+---
 
 ## [v1.1] — 2026-12-03
 
@@ -29,6 +30,7 @@
 
 4. **Thống nhất ngôn ngữ:** Chuyển tên và mô tả của 30 Perk sang tiếng Anh; chuẩn hóa độ hiếm, giao diện chọn Perk và nội dung liên quan trong Mage Shop/HUD. Không thay đổi ID hoặc hiệu ứng của Perk.
 
+---
 
 ## [v1.2] — 2026-12-06
 
@@ -46,3 +48,28 @@
 4. **Takedown (Q):** Chỉ kết liễu quái thường khi HP còn tối đa 35%; nếu cao hơn, gây sát thương bằng 3 lần đòn đánh thường. Giảm sát thương lên Boss từ 50% xuống 20% HP tối đa, giới hạn 30 damage mỗi lần. Giữ cooldown 22 giây và trần CDR riêng 30%, đồng thời đảm bảo kỹ năng không bỏ qua cơ chế miễn nhiễm của Boss.
 
 **Mục tiêu:** Giữ bản sắc sát thủ cơ động của Ada Wong, đồng thời hạn chế khả năng spam, khống chế và kết liễu mục tiêu quá dễ dàng. Các thông số trên cần được playtest trước khi áp dụng chính thức.
+
+---
+
+## [v1.3] — 2026-12-17
+
+**Trạng thái:** Proposed — Chưa triển khai  
+**Chi tiết:** GitHub Issue — Gorzak Attack Telegraph Rebalance
+
+Đề xuất điều chỉnh độ khó của Boss **Gorzak**, tập trung rút ngắn thời gian cảnh báo trước các đòn tấn công (Attack Telegraph Duration), giúp boss tạo áp lực lớn hơn và khiến người chơi phải phản ứng nhanh hơn trong giao tranh.
+
+Gồm 5 thay đổi:
+
+1. **Ground Slam:** Giảm Telegraph Duration từ 1,20 xuống 0,80 giây, hạn chế thời gian người chơi có thể di chuyển khỏi vùng nguy hiểm trước khi đòn đánh xảy ra.
+
+2. **Spin:** Giảm Telegraph Duration từ 0,50 xuống 0,35 giây, tăng áp lực và giảm thời gian phản ứng trước đòn Chém Xoáy.
+
+3. **Thrust:** Giảm Telegraph Duration từ 0,375 xuống 0,25 giây, khiến đòn Đâm Rìu triển khai nhanh hơn và khó né tránh hơn.
+
+4. **Rising / Wave:** Giữ nguyên Telegraph Duration ở mức 0,182 giây vì kỹ năng vốn đã có thời gian cảnh báo rất ngắn. Không tiếp tục giảm để tránh làm mất tính công bằng.
+
+5. **Drop Attack:** Giảm Telegraph Duration từ 0,90 xuống 0,60 giây, tăng áp lực khi Gorzak thực hiện đòn đáp xuống.
+
+**Mục tiêu:** Tăng độ khó của trận đấu bằng cách rút ngắn thời gian phản ứng của người chơi, giúp Gorzak trở nên nguy hiểm và khó né tránh hơn nhưng vẫn duy trì khả năng nhận biết và phản ứng trước các đòn đánh.
+
+**Yêu cầu:** Giữ nguyên Telegraph của tất cả kỹ năng, đồng bộ thời điểm hiển thị cảnh báo với thời điểm kích hoạt sát thương. Không thay đổi Damage, Attack Range hoặc Cooldown. Các thông số đề xuất cần được playtest trước khi áp dụng chính thức.
