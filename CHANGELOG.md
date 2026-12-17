@@ -4,6 +4,15 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-18] — Sửa Lỗi Co Layout Pause Menu & Game Over Menu Khi Lưu Seed (#121)
+
+- **Giữ nguyên thông tin run trên Pause Menu** (`Menu/pause menu/pause_menu.gd`): không ghi đè `info_label.text` (`Seed • Floor • Enemies Slain • Coins`) khi bấm **RECORD SEED TO CHRONICLES**, tránh việc `VBoxContainer` co hẹp về 260px và làm xê dịch toàn bộ cột nút ngay dưới con trỏ chuột.
+- **Hiển thị phản hồi riêng không làm lệch layout**: tạm chuyển chữ nút sang `SEED RECORDED & COPIED` (giữ nguyên `custom_minimum_size`) kết hợp toast nổi `SeedToastPanel` neo ở đáy màn hình ngoài `VBoxContainer` (`MOUSE_FILTER_IGNORE`, tự mờ dần bằng `Tween` ở chế độ `TWEEN_PAUSE_PROCESS` khi game đang tạm dừng và tự đặt lại khi đóng/mở menu). Vẫn sao chép seed vào clipboard (kiểm tra `FEATURE_CLIPBOARD`) và lưu vào Chronicles như cũ.
+- **Đồng bộ sửa lỗi tương tự cho Game Over Menu** (`Menu/game over menu/game_over_menu.gd`): giữ nguyên `summary_label` 2 dòng (`Seed / Floor Reached / Enemies Slain / Coins`) để không bị co cả chiều ngang lẫn chiều dọc khi bấm **RECORD SEED TO CHRONICLES**.
+- **Kiểm thử**: bổ sung bộ `test_pause_gameover_seed_layout` (**193/193**, đã thêm vào `run_tests.bat` bước 32/32 và GitHub Actions CI) kiểm tra bất biến kích thước/vị trí từng nút ở 4 cỡ khung nhìn (`1152x648`, `1280x720`, `1920x1080`, `800x480`) với 3 độ dài seed (`ALOALO12`, seed ngắn, seed 32 ký tự), bấm lặp lại, đóng/mở lại menu, tự reset khi đang pause và không làm thay đổi file save thật.
+
+---
+
 ## [2026-12-17] — Sửa Lỗi Crash Boss Chimera Scorpion Khi Nổi Điên Giữa Đòn Rocks (#119)
 
 - **Sửa lỗi `Out of bounds get index '5'` trong `_step_rocks()`** (`Scene/Enemies/Boss/Scorpion/scorpion_boss.gd`): cố định số lượng đá rơi theo `targets.size()` thay vì tính lại `count := 7 if enraged else 5` ở mỗi khung, tránh truy cập ngoài biên mảng khi boss chuyển sang Phase 2 (`enraged`) lúc đang thực hiện kỹ năng Rocks.
