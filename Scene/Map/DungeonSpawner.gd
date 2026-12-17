@@ -7,6 +7,9 @@ extends RefCounted
 const WANDERING_MERCHANT = preload("res://Scene/Map/Merchants/wandering_merchant.gd")
 const EliteSelection = preload("res://Scene/Enemies/Elite/EliteSpawner.gd")
 
+## Boss cuối tầng (các tầng không phải Skeleton King) được chọn ngẫu nhiên theo seed trong nhóm này.
+const FLOOR_BOSSES: Array[String] = ["necromancer", "orc_rider", "scorpion", "orc_warlord"]
+
 static func plan_traps(gen: TileMap) -> void:
 	gen.reserved_trap_positions.clear()
 
@@ -273,12 +276,27 @@ static func spawn_entities(gen: TileMap) -> void:
 				continue
 
 			var boss_instance: Node2D
-			if gen.current_level % 2 != 0:
-				boss_instance = gen.NECROMANCER_SCENE.instantiate()
-				print("[BOSS] Tầng ", gen.current_level, " - Boss: Necromancer xuất hiện!")
-			else:
-				boss_instance = gen.RIDER_ORC_SCENE.instantiate()
-				print("[BOSS] Tầng ", gen.current_level, " - Boss: Orc Rider xuất hiện!")
+			match floor_boss_id(gen.map_seed, gen.current_level):
+				"scorpion":
+					var scorpion: CharacterBody2D = gen.SCORPION_SCRIPT.new()
+					scorpion.name = "ChimeraScorpion"
+					scorpion.tilemap = gen
+					scorpion.room_rect = room
+					boss_instance = scorpion
+					print("[BOSS] Tầng ", gen.current_level, " - Boss: Chimera Scorpion xuất hiện!")
+				"orc_warlord":
+					var warlord: CharacterBody2D = gen.ORC_WARLORD_SCRIPT.new()
+					warlord.name = "OrcWarlord"
+					warlord.tilemap = gen
+					warlord.room_rect = room
+					boss_instance = warlord
+					print("[BOSS] Tầng ", gen.current_level, " - Boss: Orc Warlord Gorzak xuất hiện!")
+				"orc_rider":
+					boss_instance = gen.RIDER_ORC_SCENE.instantiate()
+					print("[BOSS] Tầng ", gen.current_level, " - Boss: Orc Rider xuất hiện!")
+				_:
+					boss_instance = gen.NECROMANCER_SCENE.instantiate()
+					print("[BOSS] Tầng ", gen.current_level, " - Boss: Necromancer xuất hiện!")
 
 			boss_instance.z_index = 2
 			boss_instance.add_to_group("enemies")
@@ -303,6 +321,21 @@ static func spawn_entities(gen: TileMap) -> void:
 
 	gen.entities_ready = is_instance_valid(gen.the_player) and gen.is_ancestor_of(gen.the_player)
 	gen.room_state_changed.emit()
+
+## Boss cuối tầng: tầng chia hết cho 3 luôn là Skeleton King (như is_skeleton_king_floor); các tầng khác chọn
+## ngẫu nhiên theo seed của run trong FLOOR_BOSSES, không trùng boss của tầng ngay trước. Dùng RNG riêng
+## (không đụng gen.rng) nên bản đồ, quái và loot của tầng giữ nguyên; cùng seed thì cùng boss.
+static func floor_boss_id(run_seed: String, level: int) -> String:
+	if level > 0 and level % 3 == 0:
+		return "skeleton_king"
+	var previous := floor_boss_id(run_seed, level - 1) if level > 1 else ""
+	var pool: Array[String] = []
+	for boss_id in FLOOR_BOSSES:
+		if boss_id != previous:
+			pool.append(boss_id)
+	var pick_rng := RandomNumberGenerator.new()
+	pick_rng.seed = ("%s|floor_boss|%d" % [run_seed, level]).hash()
+	return pool[pick_rng.randi() % pool.size()]
 
 static func spawn_portal(gen: TileMap, pos: Vector2) -> void:
 	print("[VICTORY] Boss đã gục ngã! Triệu hồi Cổng Dịch Chuyển & 2 Rương Kho Báu...")

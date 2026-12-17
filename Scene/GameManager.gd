@@ -74,6 +74,15 @@ var selected_character_index: int = 2
 var selected_character_scene: PackedScene = CHARACTER_SCENES[2]
 
 var current_seed: String = "ALOALO1234"
+## Settings > DUNGEON SEED (menu chính): seed cho mỗi chuyến thám hiểm mới bấm từ START EXPEDITION.
+## "random": mỗi chuyến tung một seed ngẫu nhiên mới; "custom": luôn dùng custom_seed người chơi nhập.
+## Cả hai được lưu trong file save (seed_mode / custom_seed). Retry / replay một seed cũ không bị ảnh hưởng.
+const SEED_MODE_RANDOM: String = "random"
+const SEED_MODE_CUSTOM: String = "custom"
+var seed_mode: String = SEED_MODE_RANDOM
+var custom_seed: String = "ALOALO1234"
+## Cutscene cốt truyện đã xem trong run hiện tại (vd. "villain_meeting" sau boss tầng 3). Xoá khi bắt đầu run mới.
+var story_seen: Dictionary = {}
 var current_level: int = 1
 var enemies_killed: int = 0
 ## Số dư ví (đọc ở mọi nơi: HUD, cửa hàng...). Gán trực tiếp cũng đi qua set_wallet_balance() (kiểm tra + lưu ngay).
@@ -449,6 +458,26 @@ func set_seed(new_seed: String) -> void:
 	current_seed = cleaned
 	seed_changed.emit(current_seed)
 
+## Đổi chế độ seed trong Settings. Giá trị lạ quay về "random".
+func set_seed_mode(mode: String) -> void:
+	seed_mode = SEED_MODE_CUSTOM if mode == SEED_MODE_CUSTOM else SEED_MODE_RANDOM
+
+## Seed tự chọn trong Settings (đã làm sạch). Trả về false và giữ seed cũ nếu không còn ký tự hợp lệ nào.
+func set_custom_seed(raw_seed: String) -> bool:
+	var clean := sanitize_seed(raw_seed)
+	if clean.is_empty():
+		return false
+	custom_seed = clean
+	return true
+
+## Seed cho một chuyến thám hiểm mới (START EXPEDITION ở menu chính), theo Settings.
+func next_run_seed() -> String:
+	if seed_mode == SEED_MODE_CUSTOM:
+		var clean := sanitize_seed(custom_seed)
+		if not clean.is_empty():
+			return clean
+	return generate_random_seed()
+
 func generate_random_seed() -> String:
 	var chars := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	var rng := RandomNumberGenerator.new()
@@ -458,16 +487,17 @@ func generate_random_seed() -> String:
 		result += chars[rng.randi() % chars.length()]
 	return result
 
-func start_new_run(custom_seed: String = "", replay_mode: bool = false, frames_to_replay: Array = []) -> void:
+func start_new_run(requested_seed: String = "", replay_mode: bool = false, frames_to_replay: Array = []) -> void:
 	if _hall_request_pending: _fail_hall_handoff(_hall_request.run, _hall_request.id)
 	hall_tutorial_visit = -1
-	var safe_custom := sanitize_seed(custom_seed)
+	var safe_custom := sanitize_seed(requested_seed)
 	if not safe_custom.is_empty():
 		current_seed = safe_custom
 	else:
 		var safe_curr := sanitize_seed(current_seed)
 		current_seed = safe_curr if not safe_curr.is_empty() else generate_random_seed()
 	current_level = 1
+	story_seen.clear()
 	enemies_killed = 0
 	floor_vitality_gained = 0
 	_vitality_floor_clears.clear()
@@ -950,6 +980,8 @@ func save_data_to_disk() -> void:
 			disk_last_run["frames"] = (disk_last_run["frames"] as Array).slice(0, MAX_DISK_REPLAY_FRAMES)
 	var data := {
 		"current_seed": current_seed,
+		"seed_mode": seed_mode,
+		"custom_seed": custom_seed,
 		"selected_character_index": selected_character_index,
 		"saved_seeds": saved_seeds,
 		"run_history": disk_history,
@@ -991,6 +1023,11 @@ func load_save_data() -> void:
 		var s := sanitize_seed(String(parsed["current_seed"]))
 		if not s.is_empty():
 			current_seed = s
+			custom_seed = s   # save cũ (chưa có Settings): seed từng nhập ở menu thành seed tự chọn
+	if parsed.has("custom_seed"):
+		set_custom_seed(String(parsed["custom_seed"]))
+	if parsed.has("seed_mode"):
+		set_seed_mode(String(parsed["seed_mode"]))
 	if parsed.has("selected_character_index"):
 		set_character_by_index(int(parsed["selected_character_index"]))
 	if parsed.has("saved_seeds") and parsed["saved_seeds"] is Array:

@@ -1,6 +1,7 @@
 extends Node
-## Main Menu: các modal (CONTROLS & MECHANICS, LORE & CHRONICLES, SAVED SEEDS & COMBAT REPLAYS) luôn nằm gọn trong
+## Main Menu: các modal (CONTROLS & MECHANICS, LORE & CHRONICLES, SAVED SEEDS & COMBAT REPLAYS, SETTINGS) luôn nằm gọn trong
 ## màn hình ở mọi cỡ cửa sổ, chữ dài tự xuống dòng / cuộn dọc, nút Close luôn thấy và bấm được (SPK-11).
+## SETTINGS > DUNGEON SEED: seed ngẫu nhiên mỗi chuyến hoặc seed tự chọn; ô nhập seed không còn nằm ngoài menu chính.
 ## Menu được dựng trong SubViewport có kích thước cố định để giả lập từng cỡ khung nhìn.
 
 const SaveGuard = preload("res://tests/save_guard.gd")
@@ -9,6 +10,7 @@ const MODALS := [
 	["help_modal", "CONTROLS & MECHANICS"],
 	["lore_modal", "LORE & CHRONICLES"],
 	["seed_modal", "SAVED SEEDS & COMBAT REPLAYS"],
+	["settings_modal", "SETTINGS"],
 ]
 ## Kích thước khung nhìn của UI (đơn vị sau khi co giãn canvas_items, cơ sở 1152x648, aspect expand):
 ## 1152x648 = cửa sổ 16:9 (1280x720, 1600x900, 1920x1080); 1293x648 = cửa sổ 1917x960 như ảnh lỗi;
@@ -55,6 +57,7 @@ func _ready() -> void:
 	for s in SIZES:
 		await test_size(s)
 	await test_resize_while_open()
+	await test_seed_settings()
 	save_guard.restore()
 	assert_test(save_guard.is_restored(), "the real save file is left exactly as it was")
 	print("\n========================================================")
@@ -167,5 +170,95 @@ func test_resize_while_open() -> void:
 	await _frames(3)
 	assert_test(modal.get_global_rect().size.is_equal_approx(design) and _inside(Rect2(0, 0, 1920, 1080), modal.get_global_rect()),
 		"growing the window restores the design size (%s)" % str(modal.get_global_rect().size))
+	vp.queue_free()
+	await _frames(2)
+
+func _saved_json() -> Dictionary:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(GameManager.SAVE_FILE_PATH))
+	return parsed if parsed is Dictionary else {}
+
+func test_seed_settings() -> void:
+	print("--- SETTINGS > DUNGEON SEED: random or custom seed ---")
+	GameManager.set_seed_mode(GameManager.SEED_MODE_RANDOM)
+	GameManager.custom_seed = "ALOALO1234"
+	var parts: Array = await _open_menu(Vector2i(1152, 648))
+	var vp: SubViewport = parts[0]
+	var menu: Control = parts[1]
+	var modal: Control = menu.settings_modal
+
+	# menu chính không còn ô nhập seed: mọi LineEdit đều nằm trong modal SETTINGS (đang đóng)
+	var outside := 0
+	for n in menu.find_children("*", "LineEdit", true, false):
+		if not modal.is_ancestor_of(n):
+			outside += 1
+	assert_test(outside == 0 and menu.seed_input != null and modal.is_ancestor_of(menu.seed_input) and not menu.seed_input.is_visible_in_tree(),
+		"the seed box is no longer on the main menu - it lives in SETTINGS")
+	assert_test(_button(menu, "SETTINGS") != null and _button(menu, "Random") == null, "SETTINGS button on the menu, the old Random / Save row is gone")
+
+	_button(menu, "SETTINGS").pressed.emit()
+	await _frames(3)
+	assert_test(modal.visible and menu.seed_random_btn.button_pressed and not menu.seed_custom_btn.button_pressed,
+		"opening SETTINGS shows RANDOM SEED selected")
+	assert_test(not menu.seed_input.editable and menu.seed_save_btn.disabled, "random mode: the seed box and Save are greyed out")
+	var a: String = GameManager.next_run_seed()
+	var b: String = GameManager.next_run_seed()
+	assert_test(a.begins_with("SEED-") and b.begins_with("SEED-") and a != b, "random mode: each new expedition rolls a fresh seed (%s, %s)" % [a, b])
+
+	menu.seed_custom_btn.pressed.emit()
+	await _frames(2)
+	assert_test(GameManager.seed_mode == GameManager.SEED_MODE_CUSTOM and menu.seed_custom_btn.button_pressed
+		and not menu.seed_random_btn.button_pressed, "CUSTOM SEED switches the mode")
+	assert_test(menu.seed_input.editable and not menu.seed_save_btn.disabled and menu.seed_input.text == "ALOALO1234",
+		"custom mode: the seed box is editable and shows the custom seed")
+	assert_test(String(_saved_json().get("seed_mode", "")) == GameManager.SEED_MODE_CUSTOM, "switching the mode is saved to the save file")
+
+	menu.seed_input.text = "my moria run!"
+	menu.seed_input.text_changed.emit(menu.seed_input.text)
+	assert_test(GameManager.custom_seed == "my_moria_run" and menu.seed_status_lbl.text.contains("my_moria_run"),
+		"typing a seed: spaces become _, other symbols dropped, the seed in use is shown (%s)" % GameManager.custom_seed)
+	menu.seed_input.text = "!!!"
+	menu.seed_input.text_changed.emit(menu.seed_input.text)
+	assert_test(GameManager.custom_seed == "my_moria_run" and menu.seed_status_lbl.text.contains("Keeping"),
+		"a seed with no valid characters is refused and the last good seed is kept")
+
+	_close_button(modal).pressed.emit()
+	await _frames(2)
+	var saved := _saved_json()
+	assert_test(not modal.visible and menu.seed_input.text == "my_moria_run", "Close hides SETTINGS and puts the kept seed back in the box")
+	assert_test(String(saved.get("seed_mode", "")) == GameManager.SEED_MODE_CUSTOM and String(saved.get("custom_seed", "")) == "my_moria_run",
+		"Close saves the mode and the custom seed")
+	assert_test(GameManager.next_run_seed() == "my_moria_run" and GameManager.next_run_seed() == "my_moria_run",
+		"custom mode: every new expedition uses the custom seed")
+
+	_button(menu, "SETTINGS").pressed.emit()
+	await _frames(2)
+	menu.seed_save_btn.pressed.emit()
+	assert_test(not GameManager.saved_seeds.is_empty() and String(GameManager.saved_seeds[0].get("seed", "")) == "my_moria_run",
+		"Save adds the custom seed to Saved Seeds")
+
+	# tải lại từ file save: chế độ và seed tự chọn được giữ qua lần mở game sau
+	GameManager.set_seed_mode(GameManager.SEED_MODE_RANDOM)
+	GameManager.custom_seed = "SOMETHING_ELSE"
+	GameManager.load_save_data()
+	assert_test(GameManager.seed_mode == GameManager.SEED_MODE_CUSTOM and GameManager.custom_seed == "my_moria_run",
+		"the seed setting is loaded back from the save file")
+
+	menu.seed_random_btn.pressed.emit()
+	await _frames(2)
+	assert_test(GameManager.seed_mode == GameManager.SEED_MODE_RANDOM and String(_saved_json().get("seed_mode", "")) == GameManager.SEED_MODE_RANDOM
+		and GameManager.custom_seed == "my_moria_run" and not menu.seed_input.editable,
+		"back to RANDOM SEED: saved, and the custom seed is remembered for later")
+
+	# save cũ (trước khi có SETTINGS): seed từng nhập ở menu thành seed tự chọn, chế độ vẫn là ngẫu nhiên
+	var legacy := FileAccess.open(GameManager.SAVE_FILE_PATH, FileAccess.WRITE)
+	legacy.store_string(JSON.stringify({"current_seed": "OLD_MENU_SEED", "saved_seeds": GameManager.saved_seeds}))
+	legacy.close()
+	GameManager.set_seed_mode(GameManager.SEED_MODE_RANDOM)
+	GameManager.load_save_data()
+	assert_test(GameManager.custom_seed == "OLD_MENU_SEED" and GameManager.seed_mode == GameManager.SEED_MODE_RANDOM,
+		"an old save keeps its menu seed as the custom seed")
+	GameManager.set_seed_mode("nonsense")
+	assert_test(GameManager.seed_mode == GameManager.SEED_MODE_RANDOM and not GameManager.set_custom_seed("  "),
+		"unknown modes fall back to random, blank custom seeds are refused")
 	vp.queue_free()
 	await _frames(2)

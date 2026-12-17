@@ -135,6 +135,7 @@ static func get_random_potion(floor_level: int, rng: RandomNumberGenerator) -> I
 ## Tầng càng cao thì tỉ lệ xuất hiện đồ Heroic, Legendary, Mythic càng lớn.
 ## Rương Boss nhận thêm Bonus Matrix (đảm bảo ít nhất Rare và tăng vọt tỉ lệ Mythic).
 static func _floor_band(floor_level: int) -> int:
+	@warning_ignore("integer_division") # chia nguyên có chủ ý: mỗi 2 tầng một bậc
 	return clampi((maxi(1, floor_level) - 1) / 2, 0, 3)
 
 static func get_rarity_weights(floor_level: int, is_boss: bool = false) -> Array:
@@ -147,7 +148,7 @@ static func rarity_from_roll(weights: Array, roll: float) -> ItemData.Rarity:
 	for rarity in range(weights.size()):
 		if int(weights[rarity]) <= 0:
 			continue
-		last_nonzero = rarity
+		last_nonzero = rarity as ItemData.Rarity
 		cumulative += int(weights[rarity])
 		if roll < float(cumulative) / 100.0:
 			return rarity as ItemData.Rarity

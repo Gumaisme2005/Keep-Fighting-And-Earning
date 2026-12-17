@@ -44,6 +44,8 @@ const DUNGEON_ATMOSPHERE = preload("res://Scene/Map/dungeon_atmosphere.gd")
 const RIDER_ORC_SCENE = preload("res://Scene/Enemies/Boss/Orc Rider/orc_rider.tscn")
 const NECROMANCER_SCENE = preload("res://Scene/Enemies/Boss/Necromancer/necromancer.tscn")
 const SKELETON_KING_SCRIPT = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king.gd")
+const SCORPION_SCRIPT = preload("res://Scene/Enemies/Boss/Scorpion/scorpion_boss.gd")
+const ORC_WARLORD_SCRIPT = preload("res://Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd")
 const SKELETON_KING_ROOM_SIZE := Vector2i(32, 18)
 
 var enemy_scenes: Array[PackedScene] = [
@@ -119,6 +121,11 @@ func _ready() -> void:
 		AudioManager.play_dungeon_bgm(current_level)
 	generate_dungeon()
 	call_deferred("spawn_entities")
+
+## Boss cuối tầng của tầng này (hoặc tầng level): "skeleton_king", "necromancer", "orc_rider", "scorpion"
+## hoặc "orc_warlord".
+func get_floor_boss_id(level: int = -1) -> String:
+	return Spawner.floor_boss_id(map_seed, current_level if level < 0 else level)
 
 func is_skeleton_king_floor(level: int = -1) -> bool:
 	var lv := current_level if level < 0 else level
@@ -270,7 +277,8 @@ func notify_room_entered(room_idx: int, is_boss: bool = false) -> void:
 		elif r_type == RoomType.TREASURE:
 			AudioManager.play_bgm("town")
 	if is_boss:
-		if is_instance_valid(active_boss):
+		# Boss có cutscene mở màn (Skeleton King) tự báo thanh máu khi cutscene xong
+		if is_instance_valid(active_boss) and not (active_boss.has_method("has_intro_cutscene") and active_boss.has_intro_cutscene()):
 			boss_spawned.emit(active_boss)
 	room_state_changed.emit()
 

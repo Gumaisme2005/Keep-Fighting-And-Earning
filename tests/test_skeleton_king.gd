@@ -1,8 +1,11 @@
 extends Node
-## Skeleton King arena: floor rotation, fixed layout, crystals, lasers, summons, death.
+## Skeleton King arena: floor rotation, fixed layout, missing-wall gap, intro cutscene, crystals, lasers, summons, death,
+## and the floor-3 story cutscene (Cindera + Groundbreaker) after taking the portal.
 
 const WORLD_SCENE := preload("res://world.tscn")
 const LaserVolley := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_laser.gd")
+const Intro := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_intro.gd")
+const Meeting := preload("res://Scene/Cutscene/villain_meeting_cutscene.gd")
 
 var passed := 0
 var failed := 0
@@ -73,6 +76,232 @@ func _test_floor_rotation_and_layout() -> void:
 		"SK-02b: Enabled combat variants leave Skeleton King metadata NONE with zero variant pillars")
 	g3.get_parent().free()
 
+## GameUI và HUD riêng của nhân vật (CanvasLayer).
+func _hud_layers() -> Array:
+	var out: Array = []
+	for n in get_tree().get_nodes_in_group("game_ui"):
+		if n is CanvasLayer:
+			out.append(n)
+	return out
+
+## Số khung vật lý đã ghi cho replay (khung đứng yên được gộp bằng "repeat").
+func _recorded_ticks() -> int:
+	var n := 0
+	for f in GameManager.current_recording_frames:
+		n += int(f.get("repeat", 1))
+	return n
+
+## Missing wall + intro cutscene: the King hides in the dark gap, the hero wonders, the King emerges and slams,
+## the hero steps back, then the fight starts. Fixed length, hero input frozen (nothing recorded for the replay).
+func _test_intro_cutscene(gen: TileMap, king: Node2D, room: Rect2i, player: Node2D) -> void:
+	var gap: Node2D = king.wall_gap
+	var gap_rect: Rect2 = gap.gap_rect() if is_instance_valid(gap) else Rect2()
+	_check(is_instance_valid(gap) and gap.get_index() < king.sprite.get_index()
+		and absf(gap_rect.end.y - (room.position.y * 16.0 - king.position.y)) < 0.5 and gap_rect.size.y == 16.0
+		and gap_rect.size.x == 14 * 16.0 and absf(gap_rect.get_center().x) < 0.5,
+		"SK-INTRO-01: A 14-tile chunk of the top wall behind the King is missing (dark gap, drawn behind him)", str(gap_rect))
+	var wall_cell := Vector2i(room.position.x + int(room.size.x * 0.5) - 3, room.position.y - 1)
+	_check(gen.get_cell_source_id(gen.LAYER_FLOOR, wall_cell) != -1, "SK-INTRO-02: The gap is only painted - wall tiles and collision stay")
+	_check(king.sprite.modulate.a == 0.0 and king.has_intro_cutscene() and not king.is_active,
+		"SK-INTRO-03: Before anyone enters, the King hides in the darkness (invisible)")
+
+	var announced := [0]
+	gen.boss_spawned.connect(func(_b): announced[0] += 1)
+	var rec_before: int = _recorded_ticks()
+	var start_local := room.get_center() + Vector2i(0, 4)
+	player.global_position = gen.to_global(gen.map_to_local(start_local))
+	var lock_frames := 0
+	while not king.is_intro_playing() and lock_frames < 30:
+		await _frames(1)
+		lock_frames += 1
+	var intro: Node = king.intro
+	_check(intro != null and king.is_active and not king.awakened and king.room_manager.is_locked,
+		"SK-INTRO-04: Entering seals the gates and starts the intro instead of the fight", "frames=%d" % lock_frames)
+	if intro == null:
+		return
+	var p0: Vector2 = player.global_position
+	var rec_frozen: int = _recorded_ticks()
+	await _frames(2)
+	_check(not player.is_physics_processing() and not player.is_processing_unhandled_input() and player.has_meta("_cutscene_locked")
+		and king.crystals.is_empty() and announced[0] == 0 and king.room_manager._boss_plays_intro(),
+		"SK-INTRO-05: During the intro the hero is frozen, no crystals, no boss bar or generic boss banner yet")
+	var huds := _hud_layers()
+	_check(not huds.is_empty() and huds.all(func(l): return not l.visible and not l.is_processing_unhandled_input()),
+		"SK-INTRO-05b: The whole HUD is hidden (and its hotkeys off) while the cutscene plays", "%d layer(s)" % huds.size())
+	await _frames(int(0.9 * 60))
+	var walked: float = player.global_position.distance_to(p0)
+	_check(walked > 18.0 and walked < 26.0 and player.global_position.distance_to(gen.to_global(gen.map_to_local(room.get_center()))) < p0.distance_to(gen.to_global(gen.map_to_local(room.get_center()))),
+		"SK-INTRO-06: The hero takes a few steps into the arena on their own", "%.1f px" % walked)
+	_check(intro.bubble.visible and intro.bubble.label.text == Intro.LINE_WONDER and king.sprite.modulate.a == 0.0,
+		"SK-INTRO-07: The hero wonders aloud about the missing wall while the King is still hidden", intro.bubble.label.text)
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	_check(cam != null and cam.name == "SkeletonKingArenaCamera" and cam.zoom.x > float(king._arena_view()[1]) + 0.3,
+		"SK-INTRO-08: The camera first moves in close on the hero and the gap", "zoom=%s" % (str(cam.zoom) if cam != null else "none"))
+	while intro.time < Intro.EMERGE_AT + 0.3:
+		await _frames(1)
+	var a_mid: float = king.sprite.modulate.a
+	_check(a_mid > 0.2 and a_mid < 0.9 and king.sprite.modulate.r < 0.3 and intro.eyes.visible,
+		"SK-INTRO-09: The King emerges from the darkness as a dark silhouette with glowing eyes", "a=%.2f" % a_mid)
+	var before_slam: Vector2 = player.global_position
+	while intro.time < Intro.SLAM_AT + 1.2:
+		await _frames(1)
+	_check(king.sprite.modulate == Color.WHITE and king.anim_name in ["slam", "idle"] and king.volleys.is_empty(),
+		"SK-INTRO-10: Fully revealed, he slams his fists on the wall (no shockwave during the intro)")
+	var stepped: float = player.global_position.distance_to(before_slam)
+	_check(stepped > 10.0 and player.global_position.distance_to(king.global_position) > before_slam.distance_to(king.global_position)
+		and intro.bubble.label.text == Intro.LINE_SHOCK,
+		"SK-INTRO-11: The hero flinches and steps back from the King", "%.1f px" % stepped)
+	var frames_in := 0
+	var last_t: float = intro.time
+	while king.is_intro_playing() and frames_in < 600:
+		last_t = intro.time
+		await _frames(1)
+		frames_in += 1
+	if is_instance_valid(intro):
+		last_t = intro.time
+	_check(not king.is_intro_playing() and king.awakened and last_t >= Intro.DURATION - 1.0 / 60.0 - 0.001 and last_t < Intro.DURATION + 0.05,
+		"SK-INTRO-12: The intro always lasts the same %.1f s, then the King awakens" % Intro.DURATION, "%.2f s" % last_t)
+	_check(player.is_physics_processing() and player.is_processing_unhandled_input() and not player.has_meta("_cutscene_locked")
+		and announced[0] == 1 and _recorded_ticks() <= rec_frozen + 2,
+		"SK-INTRO-13: Control returns, the boss bar appears once, and no replay frames were recorded during the intro",
+		"recorded ticks %d -> %d -> %d" % [rec_before, rec_frozen, _recorded_ticks()])
+	_check(huds.all(func(l): return is_instance_valid(l) and l.visible and l.is_processing_unhandled_input()),
+		"SK-INTRO-13b: The HUD comes back (with the boss bar) when the fight starts")
+	await _frames(2)
+	_check(get_tree().root.find_child("SkeletonKingIntroLayer", true, false) == null and not is_instance_valid(intro)
+		and get_tree().root.find_child("SpeechBubble", true, false) == null,
+		"SK-INTRO-14: The cutscene overlay (bars, speech bubble) is cleaned up")
+
+## Chờ tới khi cond() đúng, tối đa max_sec giây thật (cutscene chạy theo thời gian thực, game đang tạm dừng).
+func _wait_until(cond: Callable, max_sec: float) -> float:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call() and Time.get_ticks_msec() - t0 < int(max_sec * 1000.0):
+		await get_tree().process_frame
+	return (Time.get_ticks_msec() - t0) / 1000.0
+
+func _key(code: Key) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	return ev
+
+## Floor 3: taking the portal (after the perk pick) plays the Cindera / Groundbreaker scene once per run,
+## with the game paused the whole time (replay-safe), then descends to floor 4.
+func _test_story_cutscene(gen: TileMap, player: Node2D) -> void:
+	var portal: Node2D = null
+	for n in get_tree().get_nodes_in_group("descent_portals"):
+		portal = n
+	if portal == null:
+		_check(false, "SK-STORY-00: portal present")
+		return
+	GameManager.story_seen.clear()
+	GameManager.is_replaying = true
+	_check(not Meeting.should_play(gen), "SK-STORY-01: Never plays while watching a replay")
+	GameManager.is_replaying = false
+	_check(Meeting.should_play(gen) and gen.current_level == 3, "SK-STORY-02: Due on floor 3 when not seen yet this run")
+	gen.current_level = 4
+	_check(not Meeting.should_play(gen), "SK-STORY-03: Not on other floors")
+	gen.current_level = 3
+
+	# một món đồ rơi cạnh cổng (như loot boss): phải được dọn khỏi sân khấu
+	var loot: Node2D = (load("res://Scene/Items/WorldItem/WorldItem.tscn") as PackedScene).instantiate()
+	loot.item_data = ItemDatabase.get_item("rare_helm")
+	gen.get_parent().add_child(loot)
+	loot.global_position = portal.global_position + Vector2(50, 60)
+	await get_tree().process_frame
+	var rec_before: int = _recorded_ticks()
+	var hero_scale: Vector2 = player.scale
+	var descended := [0]
+	portal._after_perk_selection()
+	var cs: Node = get_tree().root.get_node_or_null("VillainMeetingCutscene")
+	_check(cs != null and get_tree().paused and GameManager.story_seen.get(Meeting.STORY_KEY, false) and not Meeting.should_play(gen),
+		"SK-STORY-04: Taking the portal starts the scene, pauses the game and marks it seen for this run")
+	if cs == null:
+		return
+	cs.finished.connect(func(): descended[0] += 1)
+	var huds := _hud_layers()
+	_check(huds.all(func(l): return not l.visible) and not portal.get_node("TitleLabel").visible,
+		"SK-STORY-05: HUD and the gateway caption are hidden")
+	var atmo: Node = gen.get_node_or_null("DungeonAtmosphere")
+	var portal_anim: Node = portal.get_node_or_null("AnimatedSprite2D")
+	var items_hidden := get_tree().get_nodes_in_group("world_items").all(func(n): return not n.visible)
+	_check(items_hidden and not loot.visible and atmo != null and atmo.can_process() and portal_anim != null and portal_anim.can_process()
+		and not portal.can_process(),
+		"SK-STORY-05b: Loot is cleared off the floor; torches, wisps and the gateway swirl keep moving while the game is paused")
+	var waited: float = await _wait_until(func(): return cs.phase == "dialog", 8.0)
+	await get_tree().process_frame
+	var cin: Node2D = cs.actors.get("cindera")
+	var gb: Node2D = cs.actors.get("groundbreaker")
+	_check(not player.visible and is_instance_valid(cin) and is_instance_valid(gb) and cin.visible and get_tree().paused,
+		"SK-STORY-06: The hero has gone into the portal; Cindera stands waiting by the gateway", "%.1f s" % waited)
+	var b_cin = cs.bubbles["cindera"]
+	_check(cs.line_index == 0 and b_cin.visible and b_cin.thought and b_cin.label.text == Meeting.LINES[0].text and not gb.visible,
+		"SK-STORY-07: She thinks to herself (thought bubble) before Groundbreaker shows up", b_cin.label.text)
+	cs._input(_key(KEY_SPACE))
+	_check(b_cin.is_fully_typed() and cs.line_index == 0, "SK-STORY-08: First press shows the whole line")
+	cs._input(_key(KEY_SPACE))
+	var b_gb = cs.bubbles["groundbreaker"]
+	_check(cs.line_index == 1 and gb.visible and gb.walking and b_gb.visible and not b_cin.visible
+		and cs.room_rect.grow(32.0).has_point(gb.global_position) == false or gb.global_position.distance_to(cs._spot("groundbreaker")) > 60.0,
+		"SK-STORY-09: Groundbreaker walks in from the corridor while speaking")
+	b_gb.complete_typing()
+	cs._input(_key(KEY_ENTER))
+	_check(cs.line_index == 1, "SK-STORY-10: The next line waits until he has walked in")
+	waited = await _wait_until(func(): return not gb.walking, 12.0)
+	await get_tree().process_frame
+	_check(not gb.walking and gb.global_position.distance_to(cs._spot("groundbreaker")) < 1.0 and gb.sprite.flip_h and not cin.sprite.flip_h,
+		"SK-STORY-11: He takes his place next to her and they face each other", "%.1f s" % waited)
+	var lines_seen := 2
+	cs._input(_key(KEY_E))
+	while cs.phase == "dialog" and cs.line_index < Meeting.LINES.size() - 1:
+		var b = cs._current_bubble()
+		if b.label.text != Meeting.LINES[cs.line_index].text:
+			break
+		lines_seen += 1
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		cs._input(click)
+		cs._input(click)
+	if cs.line_index == Meeting.LINES.size() - 1 and cs._current_bubble().label.text == Meeting.LINES[-1].text:
+		lines_seen += 1
+	_check(lines_seen == Meeting.LINES.size() and cs.line_index == Meeting.LINES.size() - 1
+		and cs._current_bubble() == cs.bubbles[Meeting.LINES[-1].who] and get_tree().paused,
+		"SK-STORY-12: Every scripted line is shown in order over the right speaker", "%d/%d" % [lines_seen, Meeting.LINES.size()])
+	_check(_recorded_ticks() == rec_before, "SK-STORY-13: The world stays paused: no replay frames pass during the scene")
+	cs._input(_key(KEY_SPACE))   # hiện hết câu cuối
+	cs._input(_key(KEY_SPACE))   # kết thúc
+	await _wait_until(func(): return descended[0] > 0, 6.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(descended[0] == 1 and not get_tree().paused and player.visible and player.modulate.a == 1.0 and player.scale.is_equal_approx(hero_scale),
+		"SK-STORY-14: After the last line the game resumes and the hero is back")
+	await _frames(10)
+	_check(gen.current_level == 4 and get_tree().root.find_child("Cutscene_Cindera", true, false) == null
+		and get_tree().root.find_child("CutsceneCamera", true, false) == null and huds.all(func(l): return is_instance_valid(l) and l.visible),
+		"SK-STORY-15: ...then descends to floor 4 with actors, camera and overlay cleaned up and the HUD back", "floor %d" % gen.current_level)
+	_check(not Meeting.should_play(gen), "SK-STORY-16: It does not play again in the same run")
+
+	var cs_ref: WeakRef = weakref(cs)
+	await _wait_until(func(): return cs_ref.get_ref() == null, 4.0)
+
+	# ESC skips the whole scene (a stand-in gateway: the real one went with floor 3)
+	GameManager.story_seen.clear()
+	var gate := Node2D.new()
+	gen.add_child(gate)
+	gate.global_position = player.global_position + Vector2(0, -40)
+	var done2 := [0]
+	var cs2: Node = Meeting.start(gen, gate, player, func(): done2[0] += 1)
+	await get_tree().process_frame
+	cs2._input(_key(KEY_ESCAPE))
+	waited = await _wait_until(func(): return done2[0] > 0, 6.0)
+	_check(done2[0] == 1 and not get_tree().paused and player.visible and cs2.phase == "done",
+		"SK-STORY-17: ESC skips the scene and still continues the descent",
+		"%.1f s done=%d paused=%s visible=%s phase=%s" % [waited, done2[0], get_tree().paused, player.visible, cs2.phase])
+	var cs2_ref: WeakRef = weakref(cs2)
+	await _wait_until(func(): return cs2_ref.get_ref() == null, 4.0)
+	gate.queue_free()
+
 func _test_boss_fight() -> void:
 	GameManager.set_character_by_index(2)
 	GameManager.current_seed = "ALOALO1234"
@@ -100,9 +329,8 @@ func _test_boss_fight() -> void:
 	king.take_damage(999)
 	_check(king.hp == hp_before, "SK-05: King is invulnerable to direct hits")
 
-	# Walk into the arena: room locks, King awakens with crystals and arena camera.
-	player.global_position = gen.to_global(gen.map_to_local(room.get_center() + Vector2i(0, 4)))
-	await _frames(20)
+	await _test_intro_cutscene(gen, king, room, player)
+
 	king.action_timer = 999.0 # freeze the AI so the checks below are controlled
 	var crystals: Array = king.crystals.duplicate()
 	_check(king.is_active and king.awakened and crystals.size() == king.max_crystals, "SK-06: Entering the arena awakens the King and raises Soul Crystals", "crystals=%d" % crystals.size())
@@ -233,4 +461,7 @@ func _test_boss_fight() -> void:
 	var cam_after: Camera2D = get_viewport().get_camera_2d()
 	_check(not is_instance_valid(king) and portal_found and cam_after != null and cam_after.name == "Camera2D",
 		"SK-17: After the death animation the arena unlocks, a portal opens and the hero camera returns")
+	var gap_left := gen.get_node_or_null("WallGap")
+	_check(gap_left != null and gap_left.z_index == 1, "SK-17b: The broken wall stays broken after the King is gone")
+	await _test_story_cutscene(gen, player)
 	world.queue_free()

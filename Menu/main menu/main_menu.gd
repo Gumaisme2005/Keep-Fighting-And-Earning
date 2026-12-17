@@ -7,8 +7,6 @@ const GameManagerScript = preload("res://Scene/GameManager.gd")
 @onready var start_button: Button = $MarginContainer/HBoxContainer/VBoxContainer/Start_button as Button
 @onready var exit_button: Button = $MarginContainer/HBoxContainer/VBoxContainer/Exit_button as Button
 
-var seed_input: LineEdit = null
-var seed_status_lbl: Label = null
 var saved_list_vbox: VBoxContainer = null
 var history_list_vbox: VBoxContainer = null
 var seed_modal: PanelContainer = null
@@ -17,14 +15,22 @@ var help_modal: PanelContainer = null
 var history_hdr_label: Label = null
 var help_scroll: ScrollContainer = null
 var help_body: Label = null
+## SETTINGS > DUNGEON SEED (thay cho ô nhập seed từng nằm ngay ngoài menu chính)
+var settings_modal: PanelContainer = null
+var seed_random_btn: Button = null
+var seed_custom_btn: Button = null
+var seed_input: LineEdit = null
+var seed_save_btn: Button = null
+var seed_status_lbl: Label = null
 
-## Các modal (lưu trữ seed, cốt truyện, điều khiển) luôn nằm gọn trong màn hình: kích thước thiết kế dưới đây,
+## Các modal (lưu trữ seed, cốt truyện, điều khiển, cài đặt) luôn nằm gọn trong màn hình: kích thước thiết kế dưới đây,
 ## nhưng thu nhỏ khi cửa sổ hẹp / thấp hơn (chừa MODAL_MARGIN mỗi cạnh), căn giữa, tự tính lại khi đổi cỡ cửa sổ.
 ## Nội dung dài tự xuống dòng và cuộn dọc bên trong modal, nên không đẩy modal hay nút Close ra ngoài.
 const MODAL_MARGIN := 16.0
 const SEED_MODAL_SIZE := Vector2(720, 430)
 const LORE_MODAL_SIZE := Vector2(700, 440)
 const HELP_MODAL_SIZE := Vector2(680, 460)
+const SETTINGS_MODAL_SIZE := Vector2(620, 250)
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -150,82 +156,23 @@ func _enhance_main_menu_ui() -> void:
 	start_button.custom_minimum_size = Vector2(360, 44)
 	UITheme.style_button(start_button, "", UITheme.COLOR_GOLD_BORDER_HOVER, UITheme.COLOR_BG_DARK, 16)
 
-	# 2. Palantír Seed Panel
-	var seed_panel := PanelContainer.new()
-	seed_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COLOR_BG_PANEL, UITheme.COLOR_GOLD_BORDER, 2, 4, 12, 10))
-	menu_vbox.add_child(seed_panel)
-	menu_vbox.move_child(seed_panel, 1)
-
-	var seed_vbox := VBoxContainer.new()
-	seed_vbox.add_theme_constant_override("separation", 6)
-	seed_panel.add_child(seed_vbox)
-
-	var seed_header := Label.new()
-	seed_header.text = "THE PALANTÍR — DUNGEON SEED:"
-	UITheme.style_header_label(seed_header, 13, UITheme.COLOR_TEXT_GOLD)
-	seed_vbox.add_child(seed_header)
-
-	var seed_hbox := HBoxContainer.new()
-	seed_hbox.add_theme_constant_override("separation", 6)
-	seed_vbox.add_child(seed_hbox)
-
-	seed_input = LineEdit.new()
-	seed_input.custom_minimum_size = Vector2(180, 34)
-	seed_input.max_length = 32
-	seed_input.placeholder_text = "Enter dungeon seed..."
-	seed_input.text = GameManager.current_seed if get_node_or_null("/root/GameManager") != null else "ALOALO1234"
-	UITheme.style_line_edit(seed_input, 13)
-	seed_input.text_changed.connect(func(new_txt: String):
-		if get_node_or_null("/root/GameManager") != null:
-			var clean: String = GameManagerScript.sanitize_seed(new_txt)
-			if not clean.is_empty():
-				GameManager.set_seed(clean)
-	)
-	seed_hbox.add_child(seed_input)
-
-	var rand_btn := UITheme.create_button("Random", "", Vector2(115, 34), UITheme.COLOR_GOLD_BORDER, UITheme.COLOR_BG_DARK, 13)
-	rand_btn.pressed.connect(func():
-		if get_node_or_null("/root/GameManager") != null:
-			var s: String = GameManager.generate_random_seed()
-			GameManager.set_seed(s)
-			seed_input.text = s
-			_set_seed_status("New seed coordinates set: " + s)
-	)
-	seed_hbox.add_child(rand_btn)
-
-	var save_btn := UITheme.create_button("Save", "", Vector2(85, 34), UITheme.COLOR_GOLD_BORDER, UITheme.COLOR_BG_DARK, 13)
-	save_btn.pressed.connect(func():
-		if get_node_or_null("/root/GameManager") != null:
-			GameManager.set_seed(seed_input.text)
-			seed_input.text = GameManager.current_seed
-			GameManager.save_seed_entry(GameManager.current_seed, "Saved from Main Menu")
-			_refresh_seed_lists()
-			_set_seed_status("Saved seed: " + GameManager.current_seed + " to Chronicles!")
-	)
-	seed_hbox.add_child(save_btn)
-
-	seed_status_lbl = Label.new()
-	seed_status_lbl.text = "A shared seed generates the exact same dungeon layout, traps, enemies and loot."
-	seed_status_lbl.add_theme_font_size_override("font_size", 12)
-	seed_status_lbl.add_theme_color_override("font_color", UITheme.COLOR_TEXT_MUTED)
-	seed_vbox.add_child(seed_status_lbl)
-
-	# 3. Archives Button
+	# 2. Archives Button (ô nhập seed đã chuyển vào SETTINGS)
 	var seed_mgr_btn := UITheme.create_button("SAVED SEEDS & COMBAT REPLAYS", "", Vector2(360, 40), UITheme.COLOR_GOLD_BORDER, UITheme.COLOR_BG_DARK, 14)
 	seed_mgr_btn.pressed.connect(func():
 		_refresh_seed_lists()
 		seed_modal.visible = true
 		lore_modal.visible = false
 		help_modal.visible = false
+		settings_modal.visible = false
 	)
 	menu_vbox.add_child(seed_mgr_btn)
-	menu_vbox.move_child(seed_mgr_btn, 2)
+	menu_vbox.move_child(seed_mgr_btn, 1)
 
-	# 4. Info Row: Lore & Controls
+	# 3. Info Row: Lore & Controls
 	var info_row := HBoxContainer.new()
 	info_row.add_theme_constant_override("separation", 8)
 	menu_vbox.add_child(info_row)
-	menu_vbox.move_child(info_row, 3)
+	menu_vbox.move_child(info_row, 2)
 
 	var lore_btn := UITheme.create_button("LORE & CHRONICLES", "", Vector2(176, 38), UITheme.COLOR_GOLD_BORDER, UITheme.COLOR_BG_DARK, 13)
 	lore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -233,6 +180,7 @@ func _enhance_main_menu_ui() -> void:
 		lore_modal.visible = true
 		seed_modal.visible = false
 		help_modal.visible = false
+		settings_modal.visible = false
 	)
 	info_row.add_child(lore_btn)
 
@@ -242,8 +190,21 @@ func _enhance_main_menu_ui() -> void:
 		help_modal.visible = true
 		seed_modal.visible = false
 		lore_modal.visible = false
+		settings_modal.visible = false
 	)
 	info_row.add_child(help_btn)
+
+	# 4. Settings: chọn seed ngẫu nhiên hoặc nhập seed tự chọn cho chuyến thám hiểm mới
+	var settings_btn := UITheme.create_button("SETTINGS", "", Vector2(360, 38), UITheme.COLOR_GOLD_BORDER, UITheme.COLOR_BG_DARK, 13)
+	settings_btn.pressed.connect(func():
+		_refresh_seed_settings()
+		settings_modal.visible = true
+		seed_modal.visible = false
+		lore_modal.visible = false
+		help_modal.visible = false
+	)
+	menu_vbox.add_child(settings_btn)
+	menu_vbox.move_child(settings_btn, 3)
 
 	# 5. Quit Game Button
 	exit_button.text = "QUIT GAME"
@@ -253,15 +214,17 @@ func _enhance_main_menu_ui() -> void:
 	_build_seed_and_replay_modal()
 	_build_lore_modal()
 	_build_help_modal()
+	_build_settings_modal()
 	fit_modals()
 	if not get_viewport().size_changed.is_connected(fit_modals):
 		get_viewport().size_changed.connect(fit_modals)
 
-## Đặt lại kích thước + vị trí của cả ba modal theo khung nhìn hiện tại.
+## Đặt lại kích thước + vị trí của các modal theo khung nhìn hiện tại.
 func fit_modals() -> void:
 	_fit_modal(seed_modal, SEED_MODAL_SIZE)
 	_fit_modal(lore_modal, LORE_MODAL_SIZE)
 	_fit_modal(help_modal, HELP_MODAL_SIZE)
+	_fit_modal(settings_modal, SETTINGS_MODAL_SIZE)
 
 ## Căn giữa `modal` với kích thước `design`, kẹp trong khung nhìn (trừ MODAL_MARGIN mỗi cạnh).
 func _fit_modal(modal: Control, design: Vector2) -> void:
@@ -286,11 +249,6 @@ func _style_modal_title(lbl: Label) -> void:
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.clip_text = true
 	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-
-func _set_seed_status(msg: String) -> void:
-	if seed_status_lbl != null:
-		seed_status_lbl.text = msg
-		seed_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
 
 func _build_seed_and_replay_modal() -> void:
 	seed_modal = PanelContainer.new()
@@ -586,6 +544,174 @@ func _build_help_modal() -> void:
 	help_scroll.add_child(body)
 	help_body = body
 
+## SETTINGS: seed cho mỗi chuyến thám hiểm mới bấm từ START EXPEDITION.
+##   RANDOM SEED - mỗi chuyến tung một seed mới (seed đã chơi vẫn nằm trong lịch sử để Retry).
+##   CUSTOM SEED - luôn dùng seed người chơi nhập; Save thêm seed đó vào danh sách SAVED SEEDS.
+## Lựa chọn được lưu vào file save khi đổi chế độ, nhấn Enter, rời ô nhập hoặc đóng modal.
+func _build_settings_modal() -> void:
+	settings_modal = PanelContainer.new()
+	settings_modal.name = "SettingsModal"
+	settings_modal.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COLOR_BG_PANEL, UITheme.COLOR_GOLD_BORDER, 2, 6, 18, 14))
+	settings_modal.visible = false
+	add_child(settings_modal)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	settings_modal.add_child(vbox)
+
+	var header := HBoxContainer.new()
+	vbox.add_child(header)
+	var h_title := Label.new()
+	h_title.text = "SETTINGS"
+	UITheme.style_header_label(h_title, 16, UITheme.COLOR_TEXT_GOLD)
+	_style_modal_title(h_title)
+	header.add_child(h_title)
+
+	var close_btn := UITheme.create_danger_button("Close", "", Vector2(84, 30), 12)
+	close_btn.pressed.connect(_close_settings)
+	header.add_child(close_btn)
+
+	# cửa sổ thấp: nội dung cuộn dọc bên trong modal thay vì đẩy modal ra ngoài màn hình
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(scroll)
+
+	var section := PanelContainer.new()
+	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	section.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COLOR_BG_DARK, UITheme.COLOR_GOLD_BORDER_MUTED, 1, 4, 12, 10))
+	scroll.add_child(section)
+
+	var sec_vbox := VBoxContainer.new()
+	sec_vbox.add_theme_constant_override("separation", 8)
+	section.add_child(sec_vbox)
+
+	var sec_hdr := Label.new()
+	sec_hdr.text = "DUNGEON SEED"
+	UITheme.style_header_label(sec_hdr, 13, UITheme.COLOR_TEXT_GOLD)
+	sec_vbox.add_child(sec_hdr)
+
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 8)
+	sec_vbox.add_child(mode_row)
+
+	var group := ButtonGroup.new()
+	seed_random_btn = _make_seed_mode_button("RANDOM SEED", group)
+	seed_random_btn.pressed.connect(func(): _select_seed_mode(GameManagerScript.SEED_MODE_RANDOM))
+	mode_row.add_child(seed_random_btn)
+	seed_custom_btn = _make_seed_mode_button("CUSTOM SEED", group)
+	seed_custom_btn.pressed.connect(func(): _select_seed_mode(GameManagerScript.SEED_MODE_CUSTOM))
+	mode_row.add_child(seed_custom_btn)
+
+	var input_row := HBoxContainer.new()
+	input_row.add_theme_constant_override("separation", 6)
+	sec_vbox.add_child(input_row)
+
+	seed_input = LineEdit.new()
+	seed_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_input.custom_minimum_size = Vector2(160, 34)
+	seed_input.max_length = GameManagerScript.MAX_SEED_LENGTH
+	seed_input.placeholder_text = "Enter your dungeon seed..."
+	UITheme.style_line_edit(seed_input, 13)
+	seed_input.text_changed.connect(_on_seed_text_changed)
+	seed_input.text_submitted.connect(func(_t: String): _commit_seed_settings())
+	seed_input.focus_exited.connect(_commit_seed_settings)
+	input_row.add_child(seed_input)
+
+	seed_save_btn = UITheme.create_button("Save", "", Vector2(85, 34), UITheme.COLOR_GOLD_BORDER, UITheme.COLOR_BG_DARK, 13)
+	seed_save_btn.tooltip_text = "Add this seed to Saved Seeds"
+	seed_save_btn.pressed.connect(_save_custom_seed_entry)
+	input_row.add_child(seed_save_btn)
+
+	seed_status_lbl = Label.new()
+	seed_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	seed_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_status_lbl.add_theme_font_size_override("font_size", 12)
+	sec_vbox.add_child(seed_status_lbl)
+
+	_refresh_seed_settings()
+
+## Nút chọn chế độ seed (bật / tắt theo nhóm): lựa chọn đang bật có viền vàng sáng, chữ vàng.
+## Style "pressed" mặc định của UITheme tối hơn bình thường, dễ hiểu nhầm là đang tắt, nên đặt lại ở đây.
+func _make_seed_mode_button(text: String, group: ButtonGroup) -> Button:
+	var b := UITheme.create_button(text, "", Vector2(170, 36), UITheme.COLOR_GOLD_BORDER_MUTED, UITheme.COLOR_BG_DARK, 13)
+	b.toggle_mode = true
+	b.button_group = group
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var on := UITheme.make_panel_style(UITheme.COLOR_BG_HOVER, UITheme.COLOR_GOLD_BORDER_HOVER, 3, 4, 12, 7)
+	b.add_theme_stylebox_override("pressed", on)
+	b.add_theme_stylebox_override("hover_pressed", on)
+	b.add_theme_color_override("font_pressed_color", UITheme.COLOR_TEXT_GOLD)
+	b.add_theme_color_override("font_hover_pressed_color", UITheme.COLOR_TEXT_GOLD)
+	return b
+
+## Đồng bộ modal SETTINGS với GameManager (mở modal, đổi chế độ).
+func _refresh_seed_settings() -> void:
+	if seed_input == null or get_node_or_null("/root/GameManager") == null:
+		return
+	var custom: bool = GameManager.seed_mode == GameManagerScript.SEED_MODE_CUSTOM
+	seed_random_btn.set_pressed_no_signal(not custom)
+	seed_custom_btn.set_pressed_no_signal(custom)
+	seed_input.text = GameManager.custom_seed
+	seed_input.editable = custom
+	seed_input.modulate.a = 1.0 if custom else 0.45
+	seed_save_btn.disabled = not custom
+	_show_seed_mode_hint()
+
+func _show_seed_mode_hint() -> void:
+	if GameManager.seed_mode == GameManagerScript.SEED_MODE_CUSTOM:
+		_set_seed_hint("Every new expedition uses seed %s: the same layout, traps, enemies and loot." % GameManager.custom_seed)
+	else:
+		_set_seed_hint("Every new expedition rolls a fresh random seed. Seeds you played stay in Saved Seeds & Combat Replays for a retry.")
+
+func _set_seed_hint(msg: String, color: Color = UITheme.COLOR_TEXT_MUTED) -> void:
+	if seed_status_lbl != null:
+		seed_status_lbl.text = msg
+		seed_status_lbl.add_theme_color_override("font_color", color)
+
+func _select_seed_mode(mode: String) -> void:
+	if get_node_or_null("/root/GameManager") == null:
+		return
+	GameManager.set_seed_mode(mode)
+	_commit_seed_settings()
+	_refresh_seed_settings()
+	if mode == GameManagerScript.SEED_MODE_CUSTOM and seed_input.is_inside_tree():
+		seed_input.grab_focus()
+		seed_input.caret_column = seed_input.text.length()
+
+## Gõ seed: chỉ nhận chữ, số, - và _ (dấu cách thành _); seed thực sự dùng được hiện ngay bên dưới.
+func _on_seed_text_changed(new_text: String) -> void:
+	if get_node_or_null("/root/GameManager") == null:
+		return
+	if GameManager.set_custom_seed(new_text):
+		_show_seed_mode_hint()
+	else:
+		_set_seed_hint("A seed needs letters, digits, - or _. Keeping %s." % GameManager.custom_seed, Color(1.0, 0.55, 0.45))
+
+## Chốt seed đang nhập (ô trống / toàn ký tự lạ thì giữ seed cũ) và lưu Settings vào file save.
+func _commit_seed_settings() -> void:
+	# focus_exited có thể đến lúc menu đang rời cây (đổi scene): khi đó không còn gì để chốt
+	if not is_inside_tree() or get_node_or_null("/root/GameManager") == null:
+		return
+	if seed_input != null:
+		GameManager.set_custom_seed(seed_input.text)
+		if seed_input.text != GameManager.custom_seed:
+			seed_input.text = GameManager.custom_seed
+	GameManager.save_data_to_disk()
+
+func _save_custom_seed_entry() -> void:
+	if get_node_or_null("/root/GameManager") == null:
+		return
+	_commit_seed_settings()
+	GameManager.save_seed_entry(GameManager.custom_seed, "Saved from Settings")
+	_refresh_seed_lists()
+	_set_seed_hint("Saved seed %s to Saved Seeds!" % GameManager.custom_seed, Color(1.0, 0.90, 0.45))
+
+func _close_settings() -> void:
+	_commit_seed_settings()
+	_show_seed_mode_hint()
+	settings_modal.visible = false
+
 func on_start_pressed() -> void:
 	_on_start_button_pressed()
 
@@ -594,10 +720,11 @@ func on_exit_pressed() -> void:
 
 func _on_start_button_pressed() -> void:
 	# Chọn nhân vật ngay trong Guild Hall (màn "Chọn nhân vật" kiểu Soul Knight) thay cho màn chọn cũ
+	# Seed của chuyến mới theo SETTINGS: ngẫu nhiên mỗi lần, hoặc seed tự chọn.
 	if get_node_or_null("/root/GameManager") != null:
-		if seed_input != null:
-			GameManager.set_seed(seed_input.text)
-		GameManager.start_run_in_hall(GameManager.current_seed, true)
+		if settings_modal != null and settings_modal.visible:
+			_close_settings()
+		GameManager.start_run_in_hall(GameManager.next_run_seed(), true)
 	else:
 		get_tree().change_scene_to_file("res://Scene/Map/GuildHall/guild_hall.tscn")
 

@@ -434,7 +434,7 @@ func run() -> Array:
 					# One initial-stream boss drop: phase-dependent RNG consumption is
 					# deliberately excluded, as this is not an automated boss fight.
 					var rng := RandomNumberGenerator.new()
-					var boss_id := "skeletonking" if floor_number % 3 == 0 else ("necro" if floor_number % 2 else "orcrider")
+					var boss_id: String = {"skeleton_king": "skeletonking", "necromancer": "necro", "orc_rider": "orcrider", "scorpion": "scorpion", "orc_warlord": "orc_warlord"}[preload("res://Scene/Map/DungeonSpawner.gd").floor_boss_id(seed_text, floor_number)]
 					rng.seed = (seed_text + "_necro").hash() if boss_id == "necro" else (seed_text + "_" + boss_id + "_loot_" + str(floor_number)).hash()
 					var drop = preload("res://Scene/Items/WorldItem/WorldItem.tscn").instantiate()
 					drop.item_data = ItemDatabase.get_random_drop(floor_number, true, rng)

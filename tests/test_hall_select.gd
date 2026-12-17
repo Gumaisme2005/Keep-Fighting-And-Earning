@@ -100,7 +100,15 @@ func test_menu_start() -> void:
 	get_tree().current_scene = menu
 	await _frames(3)
 	assert_test(AudioManager.current_bgm_key == "menu", "(setup) the main menu plays its own music")
+	# SETTINGS > CUSTOM SEED: START dùng đúng seed tự chọn (chế độ ngẫu nhiên thì tung seed mới)
+	var old_mode: String = GameManager.seed_mode
+	var old_custom: String = GameManager.custom_seed
+	GameManager.set_seed_mode(GameManager.SEED_MODE_CUSTOM)
+	GameManager.custom_seed = "HALL-CUSTOM"
 	menu._on_start_button_pressed()
+	assert_test(GameManager.current_seed == "HALL-CUSTOM", "START uses the custom seed chosen in SETTINGS")
+	GameManager.seed_mode = old_mode
+	GameManager.custom_seed = old_custom
 	var hall := await _wait_hall()
 	assert_test(hall != null, "START opens the Guild Hall instead of the old select screen")
 	if hall == null:

@@ -103,9 +103,17 @@ func lock_room() -> void:
 
 	if get_tree():
 		if is_boss_room:
-			get_tree().call_group("game_ui", "show_banner", "BEHOLD — BOSS CHIEFTAIN EMERGES!", Color(1.0, 0.3, 0.3))
+			if not _boss_plays_intro():
+				get_tree().call_group("game_ui", "show_banner", "BEHOLD — BOSS CHIEFTAIN EMERGES!", Color(1.0, 0.3, 0.3))
 		else:
 			get_tree().call_group("game_ui", "show_banner", "GATES SEALED — VANQUISH THE HORDE!", Color(1.0, 0.75, 0.2))
+
+## Boss có cutscene mở màn (Skeleton King) tự hiện banner của mình khi cutscene xong.
+func _boss_plays_intro() -> bool:
+	for enemy in enemies:
+		if is_instance_valid(enemy) and enemy.has_method("has_intro_cutscene") and enemy.has_intro_cutscene():
+			return true
+	return false
 
 func _on_enemy_died() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():

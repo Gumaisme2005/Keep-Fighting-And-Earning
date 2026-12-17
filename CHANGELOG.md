@@ -4,6 +4,105 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-16] — Boss Mới: Gorzak The Red Cleaver, Orc Warlord
+
+- **Boss cuối tầng ngẫu nhiên**: Gorzak vào nhóm boss chọn theo seed ở các tầng không phải Skeleton King, giờ gồm **Necromancer / Warg Rider / Chimera Scorpion / Orc Warlord** (`DungeonSpawner.FLOOR_BOSSES`). Vẫn giữ: cùng seed thì cùng boss, không lặp boss của tầng ngay trước. Thêm một boss nên boss của từng seed thay đổi so với hôm 14/12.
+- **Xuất hiện**: phòng boss trống. Đóng cổng thì hiện banner "BEHOLD — BOSS CHIEFTAIN EMERGES!" và thanh máu boss ("GORZAK THE RED CLEAVER — ORC WARLORD"), một bóng đen lớn dần giữa phòng rồi Gorzak từ trên trời rơi xuống (đứng trong bóng là trúng đòn), tung bụi và chĩa rìu thách thức, rồi vào trận.
+- **Luôn di chuyển**: giữa các đòn, hắn bước vòng quanh người chơi ở tầm rìu, quay mặt theo người chơi, thỉnh thoảng đổi chiều, không ra khỏi phòng.
+- **Kỹ năng đặc trưng — Hiệu lệnh chiến**: cắm rìu gầm lên, banner "GORZAK CALLS THE HORDE!", gọi **2 lính orc** (Orc / Armored Orc theo tầng; nổi điên: 3; tối đa 4 con cùng lúc) và **cường hoá 6 giây** (nhanh hơn 35%, nghỉ giữa đòn ngắn hơn 40%, người ửng đỏ cam). Lần đầu ~4 giây sau khi đáp xuống, sau đó mỗi ~13 giây (nổi điên: ~10 giây). Lính được đánh dấu "summoned" (chỉ rơi 1 xu) và tan rã khi Gorzak chết.
+- **4 đòn rìu**, đòn nào cũng có vùng / đường báo trước:
+  - *Đập đất*: thủ thế, lao, nhảy lên rồi bổ rìu xuống đúng chỗ người chơi đứng (tối đa 180 px), gai đá trồi thành hàng tiếp theo hướng đó (nổi điên: 3 hàng toả ra).
+  - *Chém xoáy*: giơ rìu, cuộn áo choàng lao thẳng một đoạn rồi kết thúc bằng một vòng chém quanh mình (cả lượt chỉ trúng một lần).
+  - *Đâm rìu*: đâm thẳng về phía người chơi ở gần, nhích lên theo cú đâm.
+  - *Chém hất*: chém hất lên, bắn một sóng gió lưỡi liềm bay thẳng, vỡ khi chạm tường (nổi điên: 3 sóng toả ra).
+- **Nổi điên** dưới 50% máu: banner "GORZAK FLIES INTO A RAGE!", gầm gọi lính ngay lượt sau, đi nhanh hơn, nghỉ ít hơn.
+- **Chỉ số** (`Scene/Balance/Bosses/orc_warlord.tres`): máu gốc 55 (tầng 1: 55, tầng 2: 89), sát thương 3, tốc độ 46 (nổi điên 58), tối đa 4 lính; tăng theo tầng như các boss khác. Hạ được thì quỳ xuống mờ dần, phòng mở, hiện **cổng xuống tầng + 2 rương boss**, rơi **38–48 xu** và một món đồ theo seed.
+- **Combat Replay khớp**: mọi đòn, lính, hiệu lệnh chiến và hoạt ảnh chạy theo khung vật lý (không Timer / Tween), RNG theo seed run + tầng.
+- **Hình ảnh**: `Assets/Character/OrcWarlord/` - 4 sprite sheet (khung 192x128, lưới 8 cột, 10 khung/giây) cắt từ 2 GIF không có chữ "Preview" (2 GIF còn lại có chữ in đè nên không dùng). **Credit: Otsoga** - commercial use (xem `CREDITS.txt`). Gai đá ở xa và sóng gió do code vẽ theo hướng đòn. Ảnh boss trong README: `docs/images/boss_orc_warlord.png`.
+- **Mã**: `Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd` (dựng hoàn toàn bằng code), `orc_warlord_hazard.gd` (kế thừa vùng báo trước / vòng sáng của bọ cạp, thêm gai đá và sóng gió).
+- **Kiểm thử**: bộ mới `test_orc_warlord` **22/22** (OW-01 → 21 + OW-99: có trong lịch boss theo seed khoảng 1/4 số tầng, không bao giờ ở tầng Skeleton King; là boss của phòng boss và active_boss; chỉ số từ `.tres`; phòng trống trước khi vào; bóng báo trước + banner + thanh máu; rơi xuống trúng người đứng trong bóng; bước vòng quanh người chơi; hiệu lệnh chiến gọi 2 lính + cường hoá, tối đa 4 lính; 4 đòn trúng khi đứng yên và trượt khi né; gai đá chỉ trúng khi trồi và chỉ người đứng trên; nổi điên gầm ngay và gọi 3 lính; chết → lính tan rã + mở phòng + cổng + 2 rương + xu + đồ; cùng seed thì 20 giây giống hệt nhau; file save thật không bị đụng). Đã thêm vào `run_tests.bat` (bước 8/31). `test_scorpion`, `test_enemy_floor_balance`, `issue75_progression_scenarios` cập nhật cho nhóm 4 boss.
+
+---
+
+## [2026-12-14] — Boss Mới: Chimera Scorpion (Bọ Cạp 4 Dạng) + Boss Cuối Tầng Ngẫu Nhiên Theo Seed
+
+- **Boss cuối tầng ngẫu nhiên**: tầng chia hết cho 3 vẫn luôn là Skeleton King. Các tầng còn lại chọn ngẫu nhiên theo seed của run giữa **Necromancer / Warg Rider (Orc Rider) / Chimera Scorpion** (trước đây cố định: tầng lẻ Necromancer, tầng chẵn Orc Rider). Cùng seed thì cùng boss; một tầng không bao giờ lặp lại boss của tầng ngay trước. Dùng RNG riêng (`DungeonSpawner.floor_boss_id`, `dungeon_generator.get_floor_boss_id()`) nên bản đồ, quái và loot của tầng giữ nguyên.
+- **Phòng boss** của bọ cạp là phòng boss bình thường (trống, không cột / đồ trang trí / bẫy). Trước khi vào chỉ thấy một cái hố tối giữa phòng; đóng cổng thì hiện banner "BEHOLD — BOSS CHIEFTAIN EMERGES!" và thanh máu boss như Necromancer / Warg Rider (tên trên thanh: "CHIMERA SCORPION — <DẠNG> FORM"), bọ cạp trồi lên từ hố kèm vòng băng gây sát thương quanh hố.
+- **Luôn di chuyển**: giữa các đòn, bọ cạp bò vòng quanh người chơi ở khoảng cách riêng của từng dạng (MÁU áp sát, ĐỘC / ĐẤT tầm trung, HƯ KHÔNG đứng xa), thỉnh thoảng đổi chiều, đụng tường thì quay lại, không bò ra khỏi phòng; nhún nhẹ theo bước chân.
+- **Kỹ năng đổi dạng**: cứ ~9 giây (dưới 50% máu: ~6.5 giây) bọ cạp loé sáng rồi đổi sang dạng khác; tên dạng trên thanh máu và ánh sáng quanh nó đổi màu theo. Mỗi dạng có 2 đòn riêng, đòn nào cũng có vùng / đường đỏ báo trước:
+  - **VOID** (tím): *Chui đất* - lặn xuống hố, vết đất bám theo người chơi rồi trồi lên ngay dưới chân; *Cầu hư không* - bắn một vòng cầu ra mọi hướng (đụng tường thì vỡ).
+  - **VENOM** (xanh lá): *Phun độc* - 3 cục độc rơi thành vũng, đứng trong vũng mất máu theo nhịp; *Chích đuôi* - đâm thẳng về phía người chơi ở gần.
+  - **QUAKE** (hổ phách): *Động đất* - 3 vòng chấn động nở ra quanh nó (đứng xa thì tránh được); *Mưa đá* - đá rơi vào các điểm quanh người chơi (bóng đen báo trước).
+  - **BLOOD** (đỏ): *Đập vuốt* - dựng vuốt rồi đập xuống vùng tròn quanh mình; *Lao tới* - lao thẳng một đoạn dài theo đường báo trước, đụng tường thì dừng.
+- **Cuồng nộ** dưới 50% máu: banner "THE SCORPION GROWS FRENZIED!", đổi dạng nhanh hơn, nghỉ giữa các đòn ngắn hơn, bò nhanh hơn.
+- **Chỉ số** (`Scene/Balance/Bosses/scorpion.tres`, ngang Warg Rider): máu gốc 50 (tầng 2: 83), sát thương 2, tốc độ 52 (cuồng nộ 68), tăng theo tầng như các boss khác. Hạ được thì nó chui ngược xuống hố, phòng mở, hiện **cổng xuống tầng + 2 rương boss**, rơi **35–45 xu** (`BalanceConfig.COIN_REWARDS["scorpion"]`) và một món đồ theo seed.
+- **Combat Replay khớp**: mọi đòn, thời gian đổi dạng và hoạt ảnh chạy theo khung vật lý (không Timer / Tween), RNG theo seed run + tầng.
+- **Hình ảnh**: `Assets/Character/Scorpion/` - 7 sprite sheet (lưới 8 cột, khung 120x120, 10 khung/giây) từ 7 GIF bọ cạp. **Credit: Pozac** - commercial use (xem `CREDITS.txt`). Ảnh boss trong README: `docs/images/boss_scorpion.png`.
+- **Mã**: `Scene/Enemies/Boss/Scorpion/scorpion_boss.gd` (bọ cạp, dựng hoàn toàn bằng code), `scorpion_hazard.gd` (vùng báo trước, vũng độc, vòng chấn động, đá rơi, cầu hư không).
+- **Kiểm thử**: bộ mới `test_scorpion` **26/26** (SC-01 → 25 + SC-99: lịch boss theo seed - tầng chia hết cho 3 là King, không lặp tầng trước, đủ 3 boss kể cả tầng 1, bọ cạp ~1/3 số tầng; chọn boss không đổi bản đồ; phòng boss trống; bọ cạp nằm trong phòng boss và là active_boss; chỉ số từ `.tres`; hố trước khi vào; trồi lên + banner + thanh máu; bò quanh người chơi; đổi dạng; từng đòn trúng khi đứng yên và trượt khi né; dưới đất không bị đánh; cuồng nộ; chết → mở phòng + cổng + 2 rương + xu + đồ; cùng seed thì 20 giây giống hệt nhau; file save thật không bị đụng). Đã thêm vào `run_tests.bat` (bước 7/30). `test_enemy_floor_balance` và `issue75_progression_scenarios` dùng lịch boss mới.
+
+---
+
+## [2026-12-14] — Cutscene "Trong Lúc Đó...": Cindera & Groundbreaker Sau Boss Tầng 3
+
+- **Khi nào**: hạ boss tầng 3 (Skeleton King), bước vào Cổng Xuống Tầng và chọn perk xong. Một lần mỗi run (`GameManager.story_seen`, xoá khi bắt đầu run mới); không chạy khi đang xem Combat Replay.
+- **Diễn biến** (`Scene/Cutscene/villain_meeting_cutscene.gd`):
+  1. Nhân vật thu nhỏ, mờ dần vào tâm cổng; HUD và chữ "DESCENT GATEWAY" ẩn đi, hai thanh đen điện ảnh.
+  2. Màn hình tối, hiện chữ "Trong lúc đó...".
+  3. Ở chính căn phòng boss: Cindera đứng đợi cạnh cổng, nghĩ thầm (bong bóng suy nghĩ): "Không biết hắn đang làm gì mà mãi chưa thấy..."
+  4. Groundbreaker từ hành lang (cửa phía trên-phải nhất của phòng) đi vào, vừa đi vừa nói; Cindera quay sang nhìn, hắn đứng vào chỗ cạnh cô.
+  5. 16 câu thoại theo kịch bản, mỗi câu trên đầu người nói, có thẻ tên (Cindera đỏ, Groundbreaker tím). Camera tự ôm lấy hai nhân vật.
+  6. Câu cuối xong: màn hình tối, trả nhân vật / HUD, xuống tầng 4 như bình thường.
+- **Điều khiển**: Space / Enter / E / chuột trái - hiện hết câu đang gõ, bấm lần nữa sang câu sau (câu đầu của Groundbreaker chờ hắn đi vào chỗ). ESC - bỏ qua cả đoạn.
+- **Replay không lệch**: game tạm dừng suốt cutscene (cutscene chạy với `PROCESS_MODE_ALWAYS`), nên dù đọc nhanh hay chậm cũng không có khung vật lý nào trôi qua.
+- **Phông nền vẫn sống**: đuốc, linh hồn xanh (`DungeonAtmosphere`) và vòng xoáy của cổng vẫn chuyển động trong lúc game tạm dừng (chỉ là hình ảnh, chạy theo đồng hồ thật).
+- **Sân khấu gọn**: đồ rơi (`world_items`), xu (`coin_pickups`) và những gì nhân vật để lại trên sàn (đòn đánh, triệu hồi...) được ẩn trong lúc cutscene; rương boss vẫn giữ. Xuống tầng thì chúng vốn bị dọn.
+- **Lời thoại** nằm ở đầu `villain_meeting_cutscene.gd` (`LINES`), sửa trực tiếp được. So với bản kịch bản: sửa lỗi gõ "người" → "ngươi" (khi gọi đối phương), "nội dậy" → "nổi dậy", "Hãy vấn đề chính đi" → "Hãy vào vấn đề chính đi", "người phụ đó" → "người phụ nữ đó", "tiên chi" → "tiên tri", thêm dấu câu.
+- **Hình nhân vật**: `Assets/Character/Cutscene/` (dải ảnh đứng + đi của Cindera và Groundbreaker, giữ nguyên), từ Duelyst / OpenDuelyst của Counterplay Games, giấy phép CC0 1.0 (xem `CREDITS.txt`).
+- **Dùng lại được**: `CutsceneActor.gd` (nhân vật cutscene dựng từ dải ảnh, đi theo đường), `CutsceneUtil.gd` (ẩn / hiện HUD; cutscene Skeleton King cũng dùng), `SpeechBubble.gd` thêm bong bóng suy nghĩ, thẻ tên, tam giác "bấm để tiếp".
+- **Chỗ tường bị mất** của Skeleton King giờ vẫn còn sau khi King chết (trước đây biến mất cùng King).
+- **Kiểm thử**: `test_skeleton_king` **57/57** (thêm SK-17b, SK-STORY-01 → 17 và 05b - đồ rơi bị ẩn, phông nền vẫn chạy khi tạm dừng; không chạy khi replay / tầng khác / lần 2, tạm dừng game, ẩn HUD + chữ cổng, nhân vật vào cổng, Cindera nghĩ thầm, bấm lần 1 hiện hết câu, Groundbreaker đi vào và chặn sang câu khi đang đi, đứng đúng chỗ và quay mặt nhau, đủ 16 câu đúng thứ tự đúng người nói, không khung replay nào trôi qua, xuống tầng 4 và dọn sạch, ESC bỏ qua). `test_descent_portal` 36/36 và các bộ khác vẫn PASS.
+
+---
+
+## [2026-12-13] — Cutscene Mở Màn Skeleton King: Chỗ Tường Bị Mất
+
+- **Chỗ tường bị mất** (`skeleton_king_wall_gap.gd`): một mảng tường Bắc rộng 14 ô ngay sau lưng King bị vỡ, để lộ khoảng tối phía sau. Mép vỡ lởm chởm, bóng tối tràn xuống mép sàn, vài mẩu gạch vụn. Chỉ là hình vẽ: ô tường và va chạm giữ nguyên. Nếu hành lang đi vào phòng qua tường Bắc ở đó thì các ô cửa được để nguyên.
+- **King ẩn trong bóng tối** cho tới khi có người bước vào (trước đây đứng sẵn, màu tối).
+- **Cutscene** (`skeleton_king_intro.gd`, 6.5 giây, chạy mỗi lần vào đấu trường, không bỏ qua):
+  1. Cổng đóng, toàn bộ HUD ẩn đi (máu, seed, xu, hotbar, nhãn kỹ năng, bản đồ, HUD riêng như túi bảo bối Doraemon; phím tắt túi đồ / bỏ đồ / bản đồ tạm tắt), nhân vật bị khoá điều khiển và tự bước thêm vài bước vào phòng; camera quay cận nhân vật và chỗ tường mất; hai thanh đen điện ảnh trên / dưới màn hình.
+  2. Bong bóng thoại kiểu pixel: "Hửm...? Sao chỗ tường này lại bị mất một mảng?"
+  3. Camera lùi ra toàn đấu trường, mặt đất rung, hai đốm mắt hồng loé lên trong bóng tối, King hiện dần (bóng đen → sáng rõ), đèn đấu trường bật.
+  4. King đập hai tay xuống tường (không bắn sóng laser): rung mạnh, nhân vật giật mình lùi lại: "C-cái gì thế kia?!"
+  5. HUD hiện lại, trả quyền điều khiển, King thức dậy: pha lê, thanh máu boss, banner "THE SKELETON KING RISES" (thanh máu và banner chung "BOSS CHIEFTAIN EMERGES" không hiện sớm nữa).
+- **Combat Replay vẫn khớp**: cutscene chạy theo khung vật lý với độ dài cố định, nhân vật tắt xử lý vật lý nên không ghi / không đọc khung nào trong lúc cutscene. Lớp chữ / thanh đen ẩn khi tạm dừng game.
+- **Bong bóng thoại dùng lại được**: `Scene/UI/SpeechBubble.gd` (khung pixel trắng viền xanh đậm, đuôi bậc thang, chữ gõ dần, luôn bám theo đầu nhân vật, tự lật đuôi khi sát mép phải màn hình).
+- **Kiểm thử**: `test_skeleton_king` **38/38** (thêm SK-INTRO-01 → 14: chỗ tường mất, King ẩn, cổng đóng, nhân vật bị khoá, HUD ẩn rồi hiện lại, tự bước vào, câu thoại, camera cận, King hiện dần với mắt sáng, đập tay không bắn laser, nhân vật lùi lại, đúng 6.5 s, trả điều khiển, thanh máu hiện đúng 1 lần, không khung replay nào bị ghi, dọn lớp phủ). Các bộ khác vẫn PASS: `test_enemy_floor_balance` 1054, `test_equipment_loot_perk_balance` 431, `test_descent_portal` 36, `test_issue75_acceptance` 61, `test_issue75_progression_balance` 42368, `test_bug_bash_regressions` 43, `test_coins` 38, `test_dungeon_generator_unit` 28.
+
+---
+
+## [2026-12-13] — Chuyển Ô Nhập Seed Vào SETTINGS (Seed Ngẫu Nhiên / Seed Tự Chọn)
+
+- **Menu chính** (`Menu/main menu/main_menu.gd`): bỏ khung "THE PALANTÍR — DUNGEON SEED" (ô nhập seed + Random + Save) khỏi menu. Thêm nút **SETTINGS** phía trên QUIT GAME.
+- **Modal SETTINGS > DUNGEON SEED**:
+  - **RANDOM SEED**: mỗi chuyến thám hiểm mới (START EXPEDITION) tung một seed ngẫu nhiên mới. Seed đã chơi vẫn nằm trong SAVED SEEDS & COMBAT REPLAYS để Retry.
+  - **CUSTOM SEED**: nhập seed riêng, mọi chuyến mới dùng đúng seed đó. Chỉ nhận chữ, số, `-`, `_` (dấu cách thành `_`); seed thực sự được dùng hiện ngay bên dưới. Ô trống / toàn ký tự lạ thì giữ seed cũ. Nút Save thêm seed vào SAVED SEEDS.
+  - Chế độ không chọn thì ô nhập và nút Save bị làm mờ. Modal căn giữa, co lại và cuộn dọc khi cửa sổ nhỏ như các modal khác.
+- **GameManager**: thêm `seed_mode` (`"random"` / `"custom"`), `custom_seed`, `set_seed_mode()`, `set_custom_seed()`, `next_run_seed()`. Hai giá trị được lưu trong file save khi đổi chế độ, nhấn Enter, rời ô nhập hoặc đóng SETTINGS. Save cũ: seed từng nhập ở menu trở thành seed tự chọn, chế độ mặc định là ngẫu nhiên.
+- Không đổi: RETRY CURRENT SEED, SELECT NEW CHAMPION (cùng seed), EMBARK ON NEW EXPEDITION trong menu tạm dừng (seed ngẫu nhiên), Play / Retry / Replay trong SAVED SEEDS.
+- **Kiểm thử**:
+  - `test_main_menu_modals` **211/211**: SETTINGS nằm gọn trong 7 cỡ cửa sổ; menu chính không còn ô nhập seed; đổi chế độ, làm sạch seed, từ chối seed rỗng, lưu / tải lại từ file save, save cũ, nút Save.
+  - `test_hall_select` **64/64**: START dùng đúng seed tự chọn.
+  - `tests/save_guard.gd` trả lại cả chế độ seed sau khi test.
+- **Dọn cảnh báo GDScript** (bảng Debugger khi chạy game từ editor không còn cảnh báo nào từ code game, hành vi không đổi):
+  - `GameManager.start_new_run()`: tham số `custom_seed` đổi tên thành `requested_seed` (trùng tên biến `custom_seed` mới).
+  - `yugi.gd`: biến cục bộ `input_direction` → `move_dir` (trùng hàm `input_direction()` của `BasePlayer`).
+  - `tutorial_ui.gd`: `offset` → `letterbox` (trùng thuộc tính của `CanvasLayer`); `tutorial_input_lease.gd`: tham số lambda `record` → `r`, ép `mouse_mode` sang `Input.MouseMode`; `tutorial_inventory_context.gd`: bỏ biến `now` không dùng.
+  - `ItemDatabase.gd`: ép `rarity` sang `ItemData.Rarity`. Các phép chia nguyên có chủ ý (`ItemDatabase`, `EnemyFloorBalance`, `tutorial_ui`) và `_has_observed_los` (chỉ dùng ở lớp con) được đánh dấu `@warning_ignore`.
+  - Các bộ test liên quan vẫn PASS: `test_enemy_floor_balance` 1054, `test_equipment_loot_perk_balance` 431, `test_tutorial_final_regression` 399, `test_tutorial_ui` 119, `test_tutorial_inventory_isolation` 100, `test_tutorial_hall_integration` 82, `test_potion_system` 134, `test_yugi`, `test_yugi_audio` 49.
+
+---
+
 ## [2026-11-23] — Sửa Chữ "Vũ Khí" Tràn Viền Ở Màn Chọn Nhân Vật
 
 - **Lỗi**: ở bảng CHỈ SỐ của màn chọn nhân vật (`Scene/UI/HeroSelectUI.gd`), vũ khí của Doraemon ("4D POCKET - 20 GADGETS, 6 FRIENDS, 10 SUPERS") xuống 4 dòng; dòng cuối ("SUPERS") nằm ở y = 153–163 trong bảng cao 164 px, đè lên viền dưới (viền của `panel.png` bắt đầu từ y = 158).
