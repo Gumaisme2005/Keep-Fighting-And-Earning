@@ -4,6 +4,27 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-17] — Sửa Lỗi Crash Boss Chimera Scorpion Khi Nổi Điên Giữa Đòn Rocks (#119)
+
+- **Sửa lỗi `Out of bounds get index '5'` trong `_step_rocks()`** (`Scene/Enemies/Boss/Scorpion/scorpion_boss.gd`): cố định số lượng đá rơi theo `targets.size()` thay vì tính lại `count := 7 if enraged else 5` ở mỗi khung, tránh truy cập ngoài biên mảng khi boss chuyển sang Phase 2 (`enraged`) lúc đang thực hiện kỹ năng Rocks.
+- **Khóa trạng thái `enraged` theo từng đòn đánh (`_action_enraged`)**: chụp trạng thái `enraged` trong `_start()` để các đòn nhiều pha (`spit`, `quake`, `rocks`, `smash`, `rush`, `burrow`, `orbs`) luôn giữ nguyên thông số khớp với vùng cảnh báo đã tạo ban đầu.
+- **Kiểm thử**: mở rộng `test_scorpion` (**30/30**, bổ sung `SC-26` → `SC-29`) xác minh nổi điên giữa đòn Rocks (`41/83 HP`, sinh đủ 5 đá không lỗi), Rocks khi đã Enraged (sinh đủ 7 đá), Quake giữ đúng bán kính telegraph khi nổi điên giữa đòn, và không phát sinh runtime script error.
+
+---
+
+## [2026-12-17] — Cân Bằng Boss Gorzak (Orc Warlord): Rút Ngắn Telegraph Duration (#118)
+
+- **Rút ngắn thời gian cảnh báo (Telegraph Duration)** để tăng áp lực giao tranh và yêu cầu phản xạ nhanh hơn khi đấu Gorzak (`Scene/Balance/Bosses/orc_warlord.tres`, `Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd`, `orc_warlord_hazard.gd`):
+  - **Đập đất (Ground Slam):** `1.20s` → **`0.80s`**.
+  - **Chém xoáy (Spin):** `0.50s` → **`0.35s`**.
+  - **Đâm rìu (Thrust):** `0.375s` → **`0.25s`**.
+  - **Đáp xuống (Drop Attack):** `0.90s` → **`0.60s`**.
+  - **Chém hất / Sóng gió (Rising / Wave):** giữ nguyên **`0.182s`**.
+- **Đồng bộ vùng cảnh báo và thời điểm gây sát thương**: giữ nguyên toàn bộ vùng cảnh báo, sát thương, tầm đánh và thời gian hồi chiêu; bổ sung cơ chế giữ telegraph khớp đúng khung kích hoạt sát thương để tránh tình trạng vùng cảnh báo biến mất sớm trước đòn đánh.
+- **Kiểm thử**: mở rộng `test_orc_warlord` (**28/28**, bổ sung `OW-22` → `OW-27`) xác minh chỉ số `.tres`, thời lượng telegraph từng kỹ năng và đồng bộ chính xác với khung gây sát thương / bắn sóng gió.
+
+---
+
 ## [2026-12-16] — Boss Mới: Gorzak The Red Cleaver, Orc Warlord
 
 - **Boss cuối tầng ngẫu nhiên**: Gorzak vào nhóm boss chọn theo seed ở các tầng không phải Skeleton King, giờ gồm **Necromancer / Warg Rider / Chimera Scorpion / Orc Warlord** (`DungeonSpawner.FLOOR_BOSSES`). Vẫn giữ: cùng seed thì cùng boss, không lặp boss của tầng ngay trước. Thêm một boss nên boss của từng seed thay đổi so với hôm 14/12.

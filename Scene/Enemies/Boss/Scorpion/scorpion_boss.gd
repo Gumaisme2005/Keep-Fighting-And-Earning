@@ -85,6 +85,7 @@ var hazards: Array[Node2D] = []
 var rng := RandomNumberGenerator.new()
 var _next_form: int = -1
 var _rush_hit := false
+var _action_enraged := false
 var _flash_color := Color.WHITE
 var _flash_left := 0.0
 var _flash_total := 0.0
@@ -319,6 +320,7 @@ func _start(name_: String) -> void:
 	velocity = Vector2.ZERO
 	sprite.position = SPRITE_OFFSET
 	targets.clear()
+	_action_enraged = enraged
 
 func _end_action() -> void:
 	action = ""
@@ -375,7 +377,7 @@ func _step_spit() -> void:
 		if dir == Vector2.ZERO:
 			dir = Vector2.DOWN
 		var side := dir.orthogonal()
-		var count := 4 if enraged else 3
+		var count := 4 if _action_enraged else 3
 		for i in range(count):
 			var off := (float(i) - (count - 1) * 0.5) * 28.0
 			var p := _clamp_room(c + side * off + dir * rng.randf_range(-10.0, 10.0))
@@ -386,7 +388,7 @@ func _step_spit() -> void:
 		var mouth := global_position + Vector2(0, -26)
 		for p in targets:
 			_spawn("glob", mouth, {"from_pos": mouth, "to_pos": p, "duration": 0.45, "color": col,
-				"damage": 1, "puddle_radius": 18.0, "puddle_time": 6.0 if enraged else 4.5, "tick": 0.8})
+				"damage": 1, "puddle_radius": 18.0, "puddle_time": 6.0 if _action_enraged else 4.5, "tick": 0.8})
 	if _anim_done:
 		_end_action()
 
@@ -413,7 +415,7 @@ func _step_sting() -> void:
 
 # ------------------------------------------------------------------ QUAKE
 func _ring_radius() -> float:
-	return 130.0 if enraged else 110.0
+	return 130.0 if (_action_enraged if action == "quake" else enraged) else 110.0
 
 func _step_quake() -> void:
 	var col: Color = FORM_INFO[Form.EARTH].color
@@ -431,27 +433,28 @@ func _step_quake() -> void:
 
 func _step_rocks() -> void:
 	var col: Color = FORM_INFO[Form.EARTH].color
-	var count := 7 if enraged else 5
 	if stage == 0:
 		stage = 1
 		_play("earth_quake")
+		var count := 7 if _action_enraged else 5
 		var h := _hero()
 		var c: Vector2 = Hazard.hero_center(h) if h != null else global_position + Vector2(0, 60)
 		targets.append(_clamp_room(c))
 		for i in range(count - 1):
 			var ang := rng.randf_range(0.0, TAU)
 			targets.append(_clamp_room(c + Vector2(cos(ang), sin(ang)) * rng.randf_range(24.0, 60.0)))
+	var total := targets.size()
 	var spawn_index := int(action_time / 0.18)
-	while stage - 1 < count and stage - 1 <= spawn_index:
+	while stage >= 1 and stage - 1 < total and stage - 1 <= spawn_index:
 		_spawn("rock", targets[stage - 1], {"radius": 15.0, "duration": 0.95, "color": col, "damage": damage})
 		stage += 1
-	if stage - 1 >= count and action_time >= count * 0.18 + 0.7:
+	if stage - 1 >= total and action_time >= total * 0.18 + 0.7:
 		_end_action()
 
 # ------------------------------------------------------------------ BLOOD
 func _step_smash() -> void:
 	var col: Color = FORM_INFO[Form.BLOOD].color
-	var r := 58.0 if enraged else 54.0
+	var r := 58.0 if _action_enraged else 54.0
 	if stage == 0:
 		stage = 1
 		_play("blood_smash")
@@ -466,7 +469,7 @@ func _step_smash() -> void:
 func _step_rush() -> void:
 	var col: Color = FORM_INFO[Form.BLOOD].color
 	var windup := 0.6
-	var speed := 290.0 if enraged else 240.0
+	var speed := 290.0 if _action_enraged else 240.0
 	if stage == 0:
 		stage = 1
 		_rush_hit = false
@@ -525,7 +528,7 @@ func _step_burrow(delta: float) -> void:
 			var h := _hero()
 			if is_instance_valid(marker) and h != null and action_time < travel:
 				var to: Vector2 = Hazard.hero_center(h) - marker.global_position
-				var step := (180.0 if enraged else 140.0) * delta
+				var step := (180.0 if _action_enraged else 140.0) * delta
 				marker.global_position = _clamp_room(marker.global_position + (to.limit_length(step)))
 			if action_time >= travel + lock:
 				stage = 3
@@ -546,8 +549,8 @@ func _step_burrow(delta: float) -> void:
 
 func _step_orbs() -> void:
 	var col: Color = FORM_INFO[Form.VOID].color
-	var count := 12 if enraged else 8
-	var waves := 2 if enraged else 1
+	var count := 12 if _action_enraged else 8
+	var waves := 2 if _action_enraged else 1
 	if stage == 0:
 		stage = 1
 		aim = Vector2.RIGHT.rotated(rng.randf_range(0.0, TAU))

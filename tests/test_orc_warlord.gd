@@ -111,6 +111,86 @@ func _attack(w: Node, player: Node2D, attack: String, hero_offset: Vector2, dodg
 		w.warcry_timer = 999.0
 	return before - _player_total(player)
 
+## Kiểm tra thời lượng telegraph và đồng bộ giữa lúc telegraph kết thúc với lúc sát thương / sóng gió kích hoạt.
+func _check_telegraph_sync(w: Node, player: Node2D, id: String, attack: String, hero_offset: Vector2,
+		expected_duration: float, expected_damage: int, check_wave_spawn: bool, label: String) -> void:
+	_clear_hazards(w)
+	w.global_position = w.get_meta("home")
+	player.global_position = w.global_position + hero_offset
+	player.is_invincible = false
+	player.hp = 999
+	w.action_timer = 999.0
+	w.warcry_timer = 999.0
+	w._start(attack)
+	var before := _player_total(player)
+	await get_tree().physics_frame
+	var tgs: Array[Node2D] = []
+	for hz in w.hazards:
+		if is_instance_valid(hz) and (hz.kind == "telegraph_circle" or hz.kind == "telegraph_line"):
+			tgs.append(hz)
+	var dur_ok := not tgs.is_empty()
+	var dur_seen := -1.0
+	for tg in tgs:
+		dur_seen = float(tg.duration)
+		dur_ok = dur_ok and is_equal_approx(float(tg.duration), expected_duration)
+	var premature_damage := (_player_total(player) < before)
+	var vanished_early := false
+	var activated_frames := -1
+	var released_on_trigger := false
+	var trigger_damage := 0
+	for f in range(1, 240):
+		await get_tree().physics_frame
+		player.is_invincible = false
+		w.action_timer = 999.0
+		w.warcry_timer = 999.0
+		var activated := false
+		if check_wave_spawn:
+			for hz in w.hazards:
+				if is_instance_valid(hz) and hz.kind == "wave":
+					activated = true
+					break
+		else:
+			activated = (_player_total(player) < before)
+		if activated:
+			activated_frames = f
+			trigger_damage = before - _player_total(player)
+			released_on_trigger = true
+			for tg in tgs:
+				if is_instance_valid(tg) and not tg.is_queued_for_deletion():
+					released_on_trigger = false
+			break
+		for tg in tgs:
+			if not is_instance_valid(tg) or tg.is_queued_for_deletion():
+				vanished_early = true
+		if w.action == "":
+			break
+	# dọn nốt hoạt ảnh / hazard của đòn trước khi sang bài kế
+	for _j in range(180):
+		await get_tree().physics_frame
+		player.is_invincible = false
+		w.action_timer = 999.0
+		w.warcry_timer = 999.0
+		if w.action == "":
+			break
+	if check_wave_spawn:
+		for _k in range(60):
+			if before - _player_total(player) >= expected_damage:
+				break
+			await get_tree().physics_frame
+			player.is_invincible = false
+			w.action_timer = 999.0
+			w.warcry_timer = 999.0
+	_clear_hazards(w)
+	var total_damage := before - _player_total(player)
+	var dmg_ok := (total_damage >= expected_damage) if check_wave_spawn else (trigger_damage == expected_damage)
+	var elapsed := float(activated_frames) / 60.0
+	var timing_ok := activated_frames > 0 and absf(elapsed - expected_duration) <= (1.0 / 60.0 + 0.002)
+	_check(dur_ok and not premature_damage and not vanished_early and timing_ok and released_on_trigger and dmg_ok,
+		"%s: %s" % [id, label],
+		"dur=%.3fs trigger=%.3fs (%df) dmg=%d early_vanish=%s released=%s" % [
+			dur_seen, elapsed, activated_frames, total_damage if check_wave_spawn else trigger_damage,
+			str(vanished_early), str(released_on_trigger)])
+
 func _banner_has(text: String) -> bool:
 	for ui in get_tree().get_nodes_in_group("game_ui"):
 		if "banner_label" in ui and ui.banner_label != null and ui.banner_label.text.contains(text):
@@ -142,6 +222,15 @@ func _test_fight() -> void:
 		and w.move_speed == float(cfg["speed"]) and BalanceData.is_boss_reward("orc_warlord")
 		and BalanceData.get_coin_reward("orc_warlord") == [38, 48],
 		"OW-03: Boss stats from Scene/Balance/Bosses/orc_warlord.tres, scaled by floor like the other bosses", "hp %d dmg %d" % [w.max_hp, w.damage])
+	_check(is_equal_approx(float(cfg.get("slam_telegraph", -1.0)), 0.8)
+		and is_equal_approx(float(cfg.get("spin_telegraph", -1.0)), 0.35)
+		and is_equal_approx(float(cfg.get("thrust_telegraph", -1.0)), 0.25)
+		and is_equal_approx(float(cfg.get("drop_telegraph", -1.0)), 0.6)
+		and is_equal_approx(w.slam_telegraph, 0.8) and is_equal_approx(w.spin_telegraph, 0.35)
+		and is_equal_approx(w.thrust_telegraph, 0.25) and is_equal_approx(w.drop_telegraph, 0.6)
+		and is_equal_approx(Warlord.ACTION_GAP, 1.5) and is_equal_approx(Warlord.ACTION_GAP_ENRAGED, 1.0)
+		and is_equal_approx(Warlord.WARCRY_EVERY, 13.0) and is_equal_approx(Warlord.WARCRY_EVERY_ENRAGED, 10.0),
+		"OW-22: Telegraph balance stats load from orc_warlord.tres (0.80 / 0.35 / 0.25 / 0.60 s) with cooldowns unchanged")
 	var hp0: int = w.hp
 	w.take_damage(5)
 	_check(not w.sprite.visible and w.untargetable and w.hp == hp0 and w.hurtbox.get_child(0).disabled,
@@ -164,22 +253,36 @@ func _test_fight() -> void:
 	player.is_invincible = false
 	var before := _player_total(player)
 	manager.lock_room()
-	await _frames(2)
-	var shadow := false
+	await _frames(1)
+	var drop_tg: Node2D = null
 	for hz in w.hazards:
 		if is_instance_valid(hz) and hz.kind == "telegraph_circle":
-			shadow = true
-	_check(w.action == "drop" and shadow and w.untargetable and announced[0] == 1 and _banner_has("BOSS CHIEFTAIN EMERGES"),
+			drop_tg = hz
+	_check(w.action == "drop" and drop_tg != null and w.untargetable and announced[0] == 1 and _banner_has("BOSS CHIEFTAIN EMERGES"),
 		"OW-05: Sealing the room: a shadow grows where he will land, the boss bar and \"BOSS CHIEFTAIN EMERGES\" show")
+	var drop_tg_duration := float(drop_tg.duration) if drop_tg != null else -1.0
+	var drop_vanished_early := false
+	var drop_hit_frames := -1
+	var drop_released_on_hit := false
 	var waited := 0
 	while w.action == "drop" and waited < 400:
 		await _frames(1)
 		player.is_invincible = false
 		waited += 1
+		if drop_hit_frames == -1:
+			if _player_total(player) < before:
+				drop_hit_frames = waited
+				drop_released_on_hit = (drop_tg == null or not is_instance_valid(drop_tg) or drop_tg.is_queued_for_deletion())
+			elif drop_tg == null or not is_instance_valid(drop_tg) or drop_tg.is_queued_for_deletion():
+				drop_vanished_early = true
 	_check(w.action == "" and not w.untargetable and w.sprite.visible and _player_total(player) < before
 		and w.warcry_timer == Warlord.WARCRY_FIRST,
 		"OW-06: He drops out of the sky onto the shadow (standing in it hurts), taunts, then the fight starts",
 		"hit %d, after %.1f s" % [before - _player_total(player), waited / 60.0])
+	_check(is_equal_approx(drop_tg_duration, 0.6) and drop_hit_frames > 0
+		and absf(drop_hit_frames / 60.0 - 0.6) <= 0.02 and not drop_vanished_early and drop_released_on_hit,
+		"OW-23: Drop Attack telegraph is 0.60 s and stays active right up to landing impact",
+		"dur %.3f s, impact %.3f s (%d f), early_vanish=%s" % [drop_tg_duration, drop_hit_frames / 60.0, drop_hit_frames, str(drop_vanished_early)])
 
 	# giữa các đòn: bước vòng quanh người chơi
 	player.global_position = w.global_position + Vector2(0, 90)
@@ -247,6 +350,16 @@ func _test_fight() -> void:
 		var hit: int = await _attack(w, player, c[1], c[2])
 		var miss: int = await _attack(w, player, c[1], c[2], c[3])
 		_check(hit > 0 and miss == 0, "%s: %s" % [c[0], c[4]], "hit %d dodged %d" % [hit, miss])
+
+	# đồng bộ telegraph và thời điểm kích hoạt sát thương (Issue #118)
+	await _check_telegraph_sync(w, player, "OW-24", "slam", Vector2(0, 90), 0.80, w.damage + 1, false,
+		"Ground Slam telegraph is 0.80 s and stays active right up to slam impact")
+	await _check_telegraph_sync(w, player, "OW-25", "spin", Vector2(0, 16), 0.35, w.damage, false,
+		"Spin telegraph is 0.35 s and stays active right up to dash contact activation")
+	await _check_telegraph_sync(w, player, "OW-26", "thrust", Vector2(0, 50), 0.25, w.damage + 1, false,
+		"Thrust telegraph is 0.25 s and stays active right up to thrust hit")
+	await _check_telegraph_sync(w, player, "OW-27", "rising", Vector2(0, 100), Warlord.WAVE_FRAME / (Warlord.FPS * 0.55), w.damage, true,
+		"Rising / Wave telegraph stays unchanged at ~0.182 s and aligns with wave spawn")
 
 	# gai đá: trồi sau vòng báo trước, chỉ trúng người đứng trên
 	_clear_hazards(w)
