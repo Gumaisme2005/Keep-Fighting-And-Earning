@@ -4,6 +4,19 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-17] — Cân Bằng Boss Gorzak (Orc Warlord): Rút Ngắn Telegraph Duration (#118)
+
+- **Rút ngắn thời gian cảnh báo (Telegraph Duration)** để tăng áp lực giao tranh và yêu cầu phản xạ nhanh hơn khi đấu Gorzak (`Scene/Balance/Bosses/orc_warlord.tres`, `Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd`, `orc_warlord_hazard.gd`):
+  - **Đập đất (Ground Slam):** `1.20s` → **`0.80s`**.
+  - **Chém xoáy (Spin):** `0.50s` → **`0.35s`**.
+  - **Đâm rìu (Thrust):** `0.375s` → **`0.25s`**.
+  - **Đáp xuống (Drop Attack):** `0.90s` → **`0.60s`**.
+  - **Chém hất / Sóng gió (Rising / Wave):** giữ nguyên **`0.182s`**.
+- **Đồng bộ vùng cảnh báo và thời điểm gây sát thương**: giữ nguyên toàn bộ vùng cảnh báo, sát thương, tầm đánh và thời gian hồi chiêu; bổ sung cơ chế giữ telegraph khớp đúng khung kích hoạt sát thương để tránh tình trạng vùng cảnh báo biến mất sớm trước đòn đánh.
+- **Kiểm thử**: mở rộng `test_orc_warlord` (**28/28**, bổ sung `OW-22` → `OW-27`) xác minh chỉ số `.tres`, thời lượng telegraph từng kỹ năng và đồng bộ chính xác với khung gây sát thương / bắn sóng gió.
+
+---
+
 ## [2026-12-16] — Boss Mới: Gorzak The Red Cleaver, Orc Warlord
 
 - **Boss cuối tầng ngẫu nhiên**: Gorzak vào nhóm boss chọn theo seed ở các tầng không phải Skeleton King, giờ gồm **Necromancer / Warg Rider / Chimera Scorpion / Orc Warlord** (`DungeonSpawner.FLOOR_BOSSES`). Vẫn giữ: cùng seed thì cùng boss, không lặp boss của tầng ngay trước. Thêm một boss nên boss của từng seed thay đổi so với hôm 14/12.

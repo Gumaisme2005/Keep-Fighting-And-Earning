@@ -14,6 +14,8 @@ const WAVE_EDGE := Color(0.80, 0.86, 0.99)
 ## nửa bề ngang của sóng gió (vuông góc với hướng bay)
 var half_width := 20.0
 var _sink := 0.45
+## Nếu bật, telegraph giữ nguyên ở 100% cho tới khi boss giải phóng đúng khung kích hoạt sát thương.
+var hold_until_release := false
 
 func _ready() -> void:
 	super()
@@ -47,6 +49,11 @@ func _physics_process(delta: float) -> void:
 			queue_redraw()
 			if time >= duration or (is_instance_valid(tilemap) and tilemap.has_method("is_global_pos_wall_or_door")
 				and tilemap.is_global_pos_wall_or_door(global_position)):
+				queue_free()
+		"telegraph_circle", "telegraph_line":
+			time += delta
+			queue_redraw()
+			if not hold_until_release and time >= duration:
 				queue_free()
 		_:
 			super(delta)

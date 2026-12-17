@@ -232,7 +232,8 @@ static func _build_boss_stats() -> Dictionary:
 		},
 		"orc_warlord": {
 			"title": "GORZAK THE RED CLEAVER",
-			"hp": 55, "speed": 46.0, "damage": 3, "speed_enraged": 58.0, "minion_cap": 4
+			"hp": 55, "speed": 46.0, "damage": 3, "speed_enraged": 58.0, "minion_cap": 4,
+			"slam_telegraph": 0.8, "spin_telegraph": 0.35, "thrust_telegraph": 0.25, "drop_telegraph": 0.6
 		}
 	}
 	for bid in BOSS_RESOURCES:
