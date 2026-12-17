@@ -86,7 +86,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [7/31] Running Chimera Scorpion Boss Tests (SC-01 .. SC-25)...
+echo [7/31] Running Chimera Scorpion Boss Tests (SC-01 .. SC-29)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_scorpion.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Chimera Scorpion Tests failed.

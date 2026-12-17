@@ -11,8 +11,17 @@ const Spawner := preload("res://Scene/Map/DungeonSpawner.gd")
 const FloorBalance := preload("res://Scene/Balance/EnemyFloorBalance.gd")
 const BalanceData := preload("res://Scene/BalanceConfig.gd")
 
+class RuntimeErrorCollector extends Logger:
+	var messages: Array[String] = []
+	func _log_error(_function: String, file: String, line: int, code: String,
+			rationale: String, _editor_notify: bool, _error_type: int,
+			script_backtraces: Array[ScriptBacktrace]) -> void:
+		if not script_backtraces.is_empty() or file.ends_with(".gd"):
+			messages.append("%s:%d %s %s" % [file, line, code, rationale])
+
 var passed := 0
 var failed := 0
+var _errors := RuntimeErrorCollector.new()
 
 func _check(cond: bool, check_name: String, detail: String = "") -> void:
 	if cond:
@@ -28,10 +37,16 @@ func _frames(n: int) -> void:
 
 func _ready() -> void:
 	print("\n=== CHIMERA SCORPION BOSS TESTS ===")
+	OS.add_logger(_errors)
 	var save_guard = SaveGuard.new()
 	_test_schedule()
 	await _test_fight()
 	await _test_determinism()
+	OS.remove_logger(_errors)
+	for msg in _errors.messages:
+		printerr("  [RUNTIME] ", msg)
+	_check(_errors.messages.is_empty(), "SC-29: No runtime script errors during Chimera Scorpion tests",
+		"" if _errors.messages.is_empty() else "; ".join(_errors.messages))
 	save_guard.restore()
 	_check(save_guard.is_restored(), "SC-99: the real save file is left exactly as it was")
 	print("[SUMMARY] CHIMERA SCORPION: %d PASSED | %d FAILED" % [passed, failed])
@@ -320,10 +335,86 @@ func _test_fight() -> void:
 		await _frames(1)
 		sc.action_timer = 999.0
 
-	# nổi điên dưới 50% máu
+	# nổi điên dưới 50% máu NGAY GIỮA ĐÒN ROCKS (hồi quy Issue #119: không crash targets[5])
+	_clear_hazards(sc)
+	sc.global_position = sc.get_meta("home")
+	player.global_position = sc.global_position + Vector2(0, 100)
+	sc.form = F.EARTH
+	sc._play(sc.FORM_INFO[F.EARTH].idle)
 	sc.form_timer = 999.0
-	sc.take_damage(sc.hp - int(sc.max_hp * 0.5) + 1)
+	sc.action_timer = 999.0
+	sc._start("rocks")
+	var mid_rocks: Array = []
+	waited = 0
+	while sc.stage < 3 and waited < 60:
+		await _frames(1)
+		sc.form_timer = 999.0
+		sc.action_timer = 999.0
+		for hz in sc.hazards:
+			if is_instance_valid(hz) and hz.kind == "rock" and not mid_rocks.has(hz):
+				mid_rocks.append(hz)
+		waited += 1
+	var targets_before_enrage: int = sc.targets.size()
+	sc.take_damage(sc.hp - int(sc.max_hp * 0.5))
 	_check(sc.enraged and sc.form_timer <= 1.0 and sc.hp < sc.max_hp * 0.5, "SC-20: Below half HP it grows frenzied and shifts sooner")
+	waited = 0
+	while sc.action == "rocks" and waited < 240:
+		await _frames(1)
+		sc.form_timer = 999.0
+		sc.action_timer = 999.0
+		for hz in sc.hazards:
+			if is_instance_valid(hz) and hz.kind == "rock" and not mid_rocks.has(hz):
+				mid_rocks.append(hz)
+		waited += 1
+	_check(sc.action == "" and targets_before_enrage == 5 and mid_rocks.size() == 5 and _errors.messages.is_empty(),
+		"SC-26: Entering Enraged mid-Rocks completes without out-of-bounds crash and spawns all 5 planned rocks (#119)",
+		"targets=%d rocks=%d errors=%d" % [targets_before_enrage, mid_rocks.size(), _errors.messages.size()])
+
+	# bắt đầu Rocks khi đã ở trạng thái Enraged: tạo đủ 7 đá rơi hợp lệ
+	_clear_hazards(sc)
+	sc.form = F.EARTH
+	sc._start("rocks")
+	var enraged_rocks: Array = []
+	waited = 0
+	while sc.action == "rocks" and waited < 240:
+		await _frames(1)
+		sc.form_timer = 999.0
+		sc.action_timer = 999.0
+		for hz in sc.hazards:
+			if is_instance_valid(hz) and hz.kind == "rock" and not enraged_rocks.has(hz):
+				enraged_rocks.append(hz)
+		waited += 1
+	_check(sc.action == "" and sc.targets.size() == 7 and enraged_rocks.size() == 7 and _errors.messages.is_empty(),
+		"SC-27: Starting Rocks while already Enraged spawns all 7 rocks cleanly",
+		"targets=%d rocks=%d" % [sc.targets.size(), enraged_rocks.size()])
+
+	# nổi điên giữa đòn Quake: 3 vòng chấn động vẫn giữ đúng bán kính của vùng cảnh báo ban đầu
+	_clear_hazards(sc)
+	sc.enraged = false
+	sc.hp = sc.max_hp
+	sc.form = F.EARTH
+	sc._start("quake")
+	await _frames(2)
+	var quake_tg_radius := -1.0
+	for hz in sc.hazards:
+		if is_instance_valid(hz) and hz.kind == "telegraph_circle":
+			quake_tg_radius = float(hz.radius)
+	sc.take_damage(sc.hp - int(sc.max_hp * 0.5))
+	var quake_rings: Array = []
+	var rings_match := true
+	waited = 0
+	while sc.action == "quake" and waited < 240:
+		await _frames(1)
+		sc.form_timer = 999.0
+		sc.action_timer = 999.0
+		for hz in sc.hazards:
+			if is_instance_valid(hz) and hz.kind == "ring" and not quake_rings.has(hz):
+				quake_rings.append(hz)
+				rings_match = rings_match and is_equal_approx(float(hz.radius), quake_tg_radius)
+		waited += 1
+	_check(sc.action == "" and sc.enraged and is_equal_approx(quake_tg_radius, 110.0) and quake_rings.size() == 3 and rings_match,
+		"SC-28: Entering Enraged mid-Quake keeps ring radii consistent with the started telegraph",
+		"tg=%.0f rings=%d match=%s" % [quake_tg_radius, quake_rings.size(), str(rings_match)])
 
 	# chết: xu, đồ, mở phòng, cổng xuống tầng + 2 rương boss
 	_clear_hazards(sc)
