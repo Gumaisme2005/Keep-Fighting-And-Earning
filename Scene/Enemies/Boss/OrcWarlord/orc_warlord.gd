@@ -47,9 +47,12 @@ const WARCRY_FIRST := 4.0
 const WARCRY_EVERY := 13.0
 const WARCRY_EVERY_ENRAGED := 10.0
 const RALLY_TIME := 6.0
-const DROP_TIME := 0.9
+const DROP_TIME := 0.6
+const SLAM_TELEGRAPH := 0.8
+const SPIN_TELEGRAPH := 0.35
+const THRUST_TELEGRAPH := 0.25
 # khung sự kiện (chỉ số trong danh sách khung của từng hoạt ảnh)
-const LAND_IMPACT := 1
+const LAND_IMPACT := 0
 const ROAR_FRAME := 3
 const DASH_START := 3
 const SLAM_IMPACT := 12
@@ -71,6 +74,10 @@ var armor_piercing := 0.0
 var move_speed := 46.0
 var move_speed_enraged := 58.0
 var minion_cap := 4
+var drop_telegraph := DROP_TIME
+var slam_telegraph := SLAM_TELEGRAPH
+var spin_telegraph := SPIN_TELEGRAPH
+var thrust_telegraph := THRUST_TELEGRAPH
 var is_active := false            # RoomManager.lock_room() bật lên
 var is_dead := false
 var awakened := false
@@ -87,6 +94,7 @@ var start_pos := Vector2.ZERO
 var target_pos := Vector2.ZERO
 var marker: Node2D
 var hazards: Array[Node2D] = []
+var _telegraphs: Array[Node2D] = []
 var minions: Array[Node2D] = []
 var rng := RandomNumberGenerator.new()
 var last_attack := ""
@@ -166,6 +174,10 @@ func _ready() -> void:
 	move_speed = float(cfg.get("speed", move_speed))
 	move_speed_enraged = float(cfg.get("speed_enraged", move_speed_enraged))
 	minion_cap = int(cfg.get("minion_cap", minion_cap))
+	drop_telegraph = maxf(0.1, float(cfg.get("drop_telegraph", DROP_TIME)))
+	slam_telegraph = maxf(0.1, float(cfg.get("slam_telegraph", SLAM_TELEGRAPH)))
+	spin_telegraph = maxf(0.1, float(cfg.get("spin_telegraph", SPIN_TELEGRAPH)))
+	thrust_telegraph = maxf(0.1, float(cfg.get("thrust_telegraph", THRUST_TELEGRAPH)))
 	armor_piercing = FloorBalance.penetration(combat_floor)
 	var seed_str := "ORC_WARLORD"
 	if get_node_or_null("/root/GameManager") != null:
@@ -220,7 +232,8 @@ func _physics_process(delta: float) -> void:
 	if not awakened:
 		_awaken()
 	_prune()
-	action_time += delta
+	if stage > 0:
+		action_time += delta
 	if action != "drop":
 		warcry_timer -= delta
 	rally_left = maxf(0.0, rally_left - delta)
@@ -248,27 +261,27 @@ func _awaken() -> void:
 
 # ------------------------------------------------------------------ entrance
 func _step_drop() -> void:
+	var fall_time := minf(0.3, drop_telegraph * 0.5)
 	if stage == 0:
 		stage = 1
-		marker = _spawn("telegraph_circle", global_position, {"radius": 36.0, "duration": DROP_TIME, "color": TELL})
-	if stage == 1 and action_time >= DROP_TIME - 0.3:
+		marker = _spawn_telegraph("telegraph_circle", global_position, {"radius": 36.0, "duration": drop_telegraph, "color": TELL})
+	if stage == 1 and action_time + 1e-6 >= drop_telegraph - fall_time:
 		stage = 2
 		sprite.visible = true
 		_play("drop")
 	if stage == 2:
-		var k := clampf((action_time - (DROP_TIME - 0.3)) / 0.3, 0.0, 1.0)
+		var k := clampf((action_time - (drop_telegraph - fall_time)) / maxf(fall_time, 0.001), 0.0, 1.0)
 		sprite.position = SPRITE_OFFSET + Vector2(0, -220.0 * (1.0 - k * k))
-		if action_time >= DROP_TIME:
+		if action_time + 1e-6 >= drop_telegraph:
 			stage = 3
 			sprite.position = SPRITE_OFFSET
 			_play("land")
-	if stage == 3 and anim_frame >= LAND_IMPACT:
-		stage = 4
-		_set_targetable(true)
-		body_shape.set_deferred("disabled", false)
-		_burst(Color(0.85, 0.63, 0.40), 46.0)
-		_hit_in_radius(global_position + Vector2(0, -8), 40.0, damage)
-	if stage == 4 and _anim_done:
+			_release_telegraphs()
+			_set_targetable(true)
+			body_shape.set_deferred("disabled", false)
+			_burst(Color(0.85, 0.63, 0.40), 46.0)
+			_hit_in_radius(global_position + Vector2(0, -8), 40.0, damage)
+	if stage == 3 and _anim_done:
 		_end_action()
 		action_timer = 0.8
 		warcry_timer = WARCRY_FIRST
@@ -344,6 +357,7 @@ func _roll_attack(dist: float) -> String:
 	return "rising" if roll < 0.45 else "slam"
 
 func _start(name_: String) -> void:
+	_release_telegraphs()
 	action = name_
 	action_time = 0.0
 	stage = 0
@@ -352,6 +366,7 @@ func _start(name_: String) -> void:
 	sprite.position = SPRITE_OFFSET
 
 func _end_action() -> void:
+	_release_telegraphs()
 	action = ""
 	stage = 0
 	velocity = Vector2.ZERO
@@ -422,10 +437,11 @@ func _step_slam() -> void:
 		var feet: Vector2 = (h.global_position if h != null else global_position + aim * 80.0)
 		var to := (feet - start_pos).limit_length(180.0)
 		target_pos = _clamp_room(start_pos + to)
-		var impact_time := SLAM_IMPACT / FPS
-		_spawn("telegraph_circle", target_pos + Vector2(0, -8), {"radius": 36.0, "duration": impact_time, "color": TELL})
+		var impact_time := slam_telegraph
+		_anim_speed = float(SLAM_IMPACT) / (FPS * impact_time)
+		_spawn_telegraph("telegraph_circle", target_pos + Vector2(0, -8), {"radius": 36.0, "duration": impact_time, "color": TELL})
 		for d in _spike_dirs():
-			_spawn("telegraph_line", target_pos + Vector2(0, -6), {"direction": d, "length": 30.0 + 18.0 * 5.0 + 10.0,
+			_spawn_telegraph("telegraph_line", target_pos + Vector2(0, -6), {"direction": d, "length": 30.0 + 18.0 * 5.0 + 10.0,
 				"width": 22.0, "duration": impact_time, "color": TELL})
 	if stage == 1:
 		if anim_frame >= DASH_START:
@@ -433,6 +449,8 @@ func _step_slam() -> void:
 			global_position = start_pos.lerp(target_pos, k * k * (3.0 - 2.0 * k))
 		if anim_frame >= SLAM_IMPACT:
 			stage = 2
+			_anim_speed = 1.0
+			_release_telegraphs()
 			global_position = target_pos
 			_burst(Color(0.85, 0.63, 0.40), 44.0)
 			_hit_in_radius(target_pos + Vector2(0, -8), 40.0, damage + 1)
@@ -455,7 +473,9 @@ func _spin_speed() -> float:
 	return 250.0 if enraged else 210.0
 
 func _step_spin() -> void:
-	var windup := 0.5
+	var windup := spin_telegraph
+	var lead_in := minf(1.0 / FPS, windup * 0.4)
+	var hold_time := windup - lead_in
 	if stage == 0:
 		stage = 1
 		_aim_at_hero()
@@ -463,12 +483,21 @@ func _step_spin() -> void:
 		_anim_speed = 0.0                 # giữ thế giơ rìu trong lúc vùng báo trước hiện
 		_move_hit = false
 		var travel := _spin_speed() * (SPIN_MOVE_LAST - SPIN_MOVE_FIRST + 1) / FPS
-		_spawn("telegraph_line", global_position + BODY_CENTER * 0.5, {"direction": aim, "length": travel + 30.0,
+		_spawn_telegraph("telegraph_line", global_position + BODY_CENTER * 0.5, {"direction": aim, "length": travel + 30.0,
 			"width": 36.0, "duration": windup, "color": TELL})
-	if stage == 1 and action_time >= windup:
+	if stage == 1 and action_time + 1e-6 >= hold_time:
 		stage = 2
+		anim_time = 1.0 / FPS
+		_set_frame(1)
+		_anim_speed = 1.0 / (FPS * maxf(lead_in, 0.001))
+	if stage == 2 and (anim_frame >= SPIN_MOVE_FIRST or action_time + 1e-6 >= windup):
+		stage = 3
+		if anim_frame < SPIN_MOVE_FIRST:
+			anim_time = float(SPIN_MOVE_FIRST) / FPS
+			_set_frame(SPIN_MOVE_FIRST)
 		_anim_speed = 1.0
-	if stage == 2:
+		_release_telegraphs()
+	if stage == 3:
 		if anim_frame >= SPIN_MOVE_FIRST and anim_frame <= SPIN_MOVE_LAST:
 			velocity = aim * _spin_speed()
 			move_and_slide()
@@ -481,11 +510,11 @@ func _step_spin() -> void:
 		else:
 			velocity = Vector2.ZERO
 		if anim_frame >= SPIN_ARC:
-			stage = 3
+			stage = 4
 			_burst(Color(1.0, 0.92, 0.3), 44.0)
 			if not _move_hit:           # một lượt chém xoáy chỉ trúng một lần
 				_hit_in_radius(global_position + Vector2(0, -20), 46.0, damage)
-	if stage == 3 and _anim_done:
+	if stage == 4 and _anim_done:
 		_end_action()
 
 func _only_player_hit() -> bool:
@@ -501,12 +530,14 @@ func _step_thrust() -> void:
 		stage = 1
 		_aim_at_hero()
 		_play("thrust")
-		_anim_speed = 0.8
-		_spawn("telegraph_line", global_position + Vector2(0, -16), {"direction": aim, "length": 74.0, "width": 22.0,
-			"duration": THRUST_HIT / (FPS * 0.8), "color": TELL})
+		var impact_time := thrust_telegraph
+		_anim_speed = float(THRUST_HIT) / (FPS * impact_time)
+		_spawn_telegraph("telegraph_line", global_position + Vector2(0, -16), {"direction": aim, "length": 74.0, "width": 22.0,
+			"duration": impact_time, "color": TELL})
 	if stage == 1 and anim_frame >= THRUST_HIT:
 		stage = 2
 		_anim_speed = 1.0
+		_release_telegraphs()
 		var h := _hero()
 		if h != null and _in_line(Hazard.hero_center(h), global_position + Vector2(0, -16), aim, 74.0, 22.0 + 8.0):
 			FloorBalance.hit(h, damage + 1, armor_piercing)
@@ -533,11 +564,12 @@ func _step_rising() -> void:
 		_play("rising")
 		_anim_speed = 0.55
 		for d in _wave_dirs():
-			_spawn("telegraph_line", global_position + Vector2(0, -16), {"direction": d, "length": 120.0, "width": 36.0,
+			_spawn_telegraph("telegraph_line", global_position + Vector2(0, -16), {"direction": d, "length": 120.0, "width": 36.0,
 				"duration": WAVE_FRAME / (FPS * 0.55), "color": TELL})
 	if stage == 1 and anim_frame >= WAVE_FRAME:
 		stage = 2
 		_anim_speed = 1.0
+		_release_telegraphs()
 		for d in _wave_dirs():
 			_spawn("wave", global_position + Vector2(0, -16) + d * 18.0, {"velocity": d * 165.0, "duration": 2.4,
 				"half_width": 18.0, "color": Hazard.WAVE_EDGE, "damage": damage})
@@ -571,6 +603,7 @@ func _die() -> void:
 		if is_instance_valid(hz):
 			hz.queue_free()
 	hazards.clear()
+	_telegraphs.clear()
 	for m in minions:
 		if is_instance_valid(m) and not m.is_queued_for_deletion():
 			_spawn_free("burst", m.global_position + Vector2(0, -10), {"radius": 20.0, "duration": 0.45, "color": RALLY})
@@ -647,6 +680,19 @@ func _spawn(kind: String, pos: Vector2, props: Dictionary) -> Node2D:
 	hazards.append(hz)
 	return hz
 
+func _spawn_telegraph(kind: String, pos: Vector2, props: Dictionary) -> Node2D:
+	var p := props.duplicate()
+	p["hold_until_release"] = true
+	var hz := _spawn(kind, pos, p)
+	_telegraphs.append(hz)
+	return hz
+
+func _release_telegraphs() -> void:
+	for hz in _telegraphs:
+		if is_instance_valid(hz) and not hz.is_queued_for_deletion():
+			hz.queue_free()
+	_telegraphs.clear()
+
 ## Như _spawn nhưng không gắn vào danh sách của boss (hiệu ứng còn lại sau khi boss chết).
 func _spawn_free(kind: String, pos: Vector2, props: Dictionary) -> Node2D:
 	var hz: Node2D = Hazard.new()
@@ -665,6 +711,7 @@ func _burst(col: Color, r: float) -> void:
 
 func _prune() -> void:
 	hazards = hazards.filter(func(h): return is_instance_valid(h) and not h.is_queued_for_deletion())
+	_telegraphs = _telegraphs.filter(func(h): return is_instance_valid(h) and not h.is_queued_for_deletion())
 	minions = minions.filter(func(m): return is_instance_valid(m) and not m.is_queued_for_deletion() and m.get("is_dead") != true)
 
 func _flash(col: Color, seconds: float) -> void:
@@ -712,7 +759,7 @@ func _step_anim(delta: float) -> void:
 	var info: Array = anim_table()[anim_name]
 	var count: int = (info[1] as Array).size()
 	anim_time += delta * _anim_speed
-	var f := int(anim_time * FPS)
+	var f := int(anim_time * FPS + 1e-6)
 	if bool(info[2]):
 		_set_frame(f % count)
 	elif f >= count:

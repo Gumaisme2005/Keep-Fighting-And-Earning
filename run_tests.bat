@@ -95,7 +95,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [8/31] Running Orc Warlord Boss Tests (OW-01 .. OW-21)...
+echo [8/31] Running Orc Warlord Boss Tests (OW-01 .. OW-27)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_orc_warlord.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Orc Warlord Tests failed.
