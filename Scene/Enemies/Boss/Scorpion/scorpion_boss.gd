@@ -431,21 +431,22 @@ func _step_quake() -> void:
 
 func _step_rocks() -> void:
 	var col: Color = FORM_INFO[Form.EARTH].color
-	var count := 7 if enraged else 5
 	if stage == 0:
 		stage = 1
 		_play("earth_quake")
+		var count := 7 if enraged else 5
 		var h := _hero()
 		var c: Vector2 = Hazard.hero_center(h) if h != null else global_position + Vector2(0, 60)
 		targets.append(_clamp_room(c))
 		for i in range(count - 1):
 			var ang := rng.randf_range(0.0, TAU)
 			targets.append(_clamp_room(c + Vector2(cos(ang), sin(ang)) * rng.randf_range(24.0, 60.0)))
+	var total := targets.size()
 	var spawn_index := int(action_time / 0.18)
-	while stage - 1 < count and stage - 1 <= spawn_index:
+	while stage >= 1 and stage - 1 < total and stage - 1 <= spawn_index:
 		_spawn("rock", targets[stage - 1], {"radius": 15.0, "duration": 0.95, "color": col, "damage": damage})
 		stage += 1
-	if stage - 1 >= count and action_time >= count * 0.18 + 0.7:
+	if stage - 1 >= total and action_time >= total * 0.18 + 0.7:
 		_end_action()
 
 # ------------------------------------------------------------------ BLOOD
