@@ -474,6 +474,17 @@ jobs:
             if grep -Eq '^[[:space:]]*(SCRIPT ERROR:|ERROR:|\[FAIL\]|\[RUNTIME\])' "$RUNNER_TEMP/enemy_attack_timing_${fps}.log"; then exit 1; fi
             grep -Eq 'ATTACK TIMING RESULTS: [0-9]+ PASSED, 0 FAILED$' "$RUNNER_TEMP/enemy_attack_timing_${fps}.log"
           done
+
+      - name: 33. Run Pause & Game Over Seed Layout Tests (Issue #121) with Disposable Save Data
+        timeout-minutes: 5
+        shell: bash
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/pause-gameover-seed-layout-data
+        run: |
+          set -euo pipefail
+          godot --headless "res://tests/test_pause_gameover_seed_layout.tscn" 2>&1 | tee "$RUNNER_TEMP/pause_gameover_seed_layout.log"
+          if grep -Eq '^[[:space:]]*(SCRIPT ERROR:|ERROR:|\[FAIL\]|\[RUNTIME\])' "$RUNNER_TEMP/pause_gameover_seed_layout.log"; then exit 1; fi
+          grep -Eq 'PAUSE/GAMEOVER SEED LAYOUT RESULTS: [1-9][0-9]* PASSED, 0 FAILED$' "$RUNNER_TEMP/pause_gameover_seed_layout.log"
       - name: Upload Tutorial Evidence
         if: always()
         uses: actions/upload-artifact@v4

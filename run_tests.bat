@@ -34,7 +34,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [1/31] Running Unit Tests (UT-01 .. UT-13)...
+echo [1/32] Running Unit Tests (UT-01 .. UT-13)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_dungeon_generator_unit.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Unit Tests failed.
@@ -43,7 +43,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [2/31] Running Property-Based Tests (100 Seeds x 5 Invariants)...
+echo [2/32] Running Property-Based Tests (100 Seeds x 5 Invariants)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_dungeon_properties.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Property Tests failed.
@@ -52,7 +52,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [3/31] Running Combat Regression Tests (5 hitbox directions)...
+echo [3/32] Running Combat Regression Tests (5 hitbox directions)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_orc_battle.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Combat Regression Tests failed.
@@ -61,14 +61,14 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [4/31] Running directional contacts at 30 and 144 FPS...
+echo [4/32] Running directional contacts at 30 and 144 FPS...
 call :orc_directional
 if errorlevel 1 (
     exit /b 1
 )
 
 echo.
-echo [5/31] Running Dungeon Generator Performance Benchmark...
+echo [5/32] Running Dungeon Generator Performance Benchmark...
 "!GODOT_BIN!" --headless --path . "res://tests/benchmark_dungeon_generator.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Dungeon Benchmark failed.
@@ -77,7 +77,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [6/31] Running Skeleton King Boss Arena Tests (SK-01 .. SK-17)...
+echo [6/32] Running Skeleton King Boss Arena Tests (SK-01 .. SK-17)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_skeleton_king.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Skeleton King Tests failed.
@@ -86,7 +86,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [7/31] Running Chimera Scorpion Boss Tests (SC-01 .. SC-29)...
+echo [7/32] Running Chimera Scorpion Boss Tests (SC-01 .. SC-29)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_scorpion.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Chimera Scorpion Tests failed.
@@ -95,7 +95,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [8/31] Running Orc Warlord Boss Tests (OW-01 .. OW-27)...
+echo [8/32] Running Orc Warlord Boss Tests (OW-01 .. OW-27)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_orc_warlord.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Orc Warlord Tests failed.
@@ -104,7 +104,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [9/31] Running Doraemon Hero Tests (49 checks: gadgets, friends, supers)...
+echo [9/32] Running Doraemon Hero Tests (49 checks: gadgets, friends, supers)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_doraemon.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Doraemon Tests failed.
@@ -113,7 +113,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [10/31] Running Yugi Atem Hero Tests (animations and combat abilities)...
+echo [10/32] Running Yugi Atem Hero Tests (animations and combat abilities)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_yugi.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Yugi Atem Tests failed.
@@ -122,7 +122,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [11/31] Running Werewolf Functional and Integration Tests (50 checks)...
+echo [11/32] Running Werewolf Functional and Integration Tests (50 checks)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_werewolf.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Werewolf Tests failed.
@@ -131,7 +131,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [12/31] Running MOBA HUD, Stacking and Equipment Tests (15 groups: drag-and-drop, polymorphic equip dict, tooltip expert, anti-shift, anti-duplicate)...
+echo [12/32] Running MOBA HUD, Stacking and Equipment Tests (15 groups: drag-and-drop, polymorphic equip dict, tooltip expert, anti-shift, anti-duplicate)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_moba_hud_and_inventory.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] MOBA HUD and Inventory Tests failed.
@@ -140,7 +140,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [13/31] Chay Hoshimi Miyabi Hero Tests (18 checks: combo, dash, Frost Wave, Frost Bloom, spirit)...
+echo [13/32] Chay Hoshimi Miyabi Hero Tests (18 checks: combo, dash, Frost Wave, Frost Bloom, spirit)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_miyabi.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [THAT BAI] Miyabi Tests gap loi!
@@ -149,7 +149,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [14/31] Chay Luong Tho Hero Tests (15 checks: stance, combo, Twin Barrels, White Moon)...
+echo [14/32] Chay Luong Tho Hero Tests (15 checks: stance, combo, Twin Barrels, White Moon)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_luong_tho.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [THAT BAI] Luong Tho Tests gap loi!
@@ -158,7 +158,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [15/31] Running Projectile Obstacle Regression Tests (11 checks)...
+echo [15/32] Running Projectile Obstacle Regression Tests (11 checks)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_projectile_obstacles.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Projectile Obstacle Tests failed.
@@ -167,7 +167,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [16/31] Running Perk System Tests (Step 1 & Step 2 Verification)...
+echo [16/32] Running Perk System Tests (Step 1 & Step 2 Verification)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_perk_system.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Perk System Tests failed.
@@ -176,7 +176,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [17/31] Running Replay Security Tests (Memory protection & Frame limits)...
+echo [17/32] Running Replay Security Tests (Memory protection & Frame limits)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_replay_security.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Replay Security Tests failed.
@@ -185,7 +185,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [18/31] Running Coin Drop and Pickup Tests (drops, magnet, fallen hero)...
+echo [18/32] Running Coin Drop and Pickup Tests (drops, magnet, fallen hero)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_coins.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Coin Tests failed.
@@ -194,7 +194,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [19/31] Running Guild Hall Tests (scene, walls, minimap, no T key)...
+echo [19/32] Running Guild Hall Tests (scene, walls, minimap, no T key)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_guild_hall.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Guild Hall Tests failed.
@@ -203,7 +203,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [20/31] Running Guild Hall Character Select Tests (panel, start, ESC, hall_selecting)...
+echo [20/32] Running Guild Hall Character Select Tests (panel, start, ESC, hall_selecting)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_hall_select.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Character Select Tests failed.
@@ -212,7 +212,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [21/31] Running Rune Sword Portal Tests (hall to floor 1, replay buffer)...
+echo [21/32] Running Rune Sword Portal Tests (hall to floor 1, replay buffer)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_rune_portal.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Rune Portal Tests failed.
@@ -221,7 +221,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [22/31] Running Blacksmith Shop Tests (buy, sell, equip, stock reset per run)...
+echo [22/32] Running Blacksmith Shop Tests (buy, sell, equip, stock reset per run)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_shop.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Blacksmith Shop Tests failed.
@@ -230,7 +230,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [23/31] Running Mage Perk Shop Tests...
+echo [23/32] Running Mage Perk Shop Tests...
 "!GODOT_BIN!" --headless --path . "res://tests/test_mage_shop.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Mage Shop Tests failed.
@@ -239,7 +239,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [24/31] Running Alchemist Potion Shop Tests...
+echo [24/32] Running Alchemist Potion Shop Tests...
 "!GODOT_BIN!" --headless --path . "res://tests/test_potion_shop.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Potion Shop Tests failed.
@@ -248,7 +248,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [25/31] Running Persistent Wallet Tests (save, backup, replay safety)...
+echo [25/32] Running Persistent Wallet Tests (save, backup, replay safety)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_wallet.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Persistent Wallet Tests failed.
@@ -257,7 +257,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [26/31] Running Wandering Merchant Tests (Joanna / Eleonore shops on floors 3, 6, 9...)...
+echo [26/32] Running Wandering Merchant Tests (Joanna / Eleonore shops on floors 3, 6, 9...)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_wandering_merchant.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Wandering Merchant Tests failed.
@@ -266,7 +266,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [27/31] Running Main Menu Modal Layout Tests (Controls, Lore, Seeds fit the window - SPK-11)...
+echo [27/32] Running Main Menu Modal Layout Tests (Controls, Lore, Seeds fit the window - SPK-11)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_main_menu_modals.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Main Menu Modal Layout Tests failed.
@@ -275,7 +275,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [28/31] Running Yugi Audio Tests (summon, voice and Q card sounds from the MUGEN Yami Yugi)...
+echo [28/32] Running Yugi Audio Tests (summon, voice and Q card sounds from the MUGEN Yami Yugi)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_yugi_audio.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Yugi Audio Tests failed.
@@ -284,7 +284,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [29/31] Running Miyabi and Luong Tho Sound Effect Tests (synthesised frost / gunblade sounds)...
+echo [29/32] Running Miyabi and Luong Tho Sound Effect Tests (synthesised frost / gunblade sounds)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_hero_sfx.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Miyabi and Luong Tho Sound Effect Tests failed.
@@ -293,7 +293,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [30/31] Running Enemy Attack Animation and Hitbox Sync Tests (Issue #105)...
+echo [30/32] Running Enemy Attack Animation and Hitbox Sync Tests (Issue #105)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_enemy_attack_timing.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Enemy Attack Timing Tests failed.
@@ -302,10 +302,19 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [31/31] Running Ada Wong Hero Tests (17 checks: pistol, 180-deg kick, neck-clamp takedown)...
+echo [31/32] Running Ada Wong Hero Tests (17 checks: pistol, 180-deg kick, neck-clamp takedown)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_ada_wong.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Ada Wong Tests failed.
+    pause
+    exit /b 1
+)
+
+echo.
+echo [32/32] Running Pause and Game Over Seed Layout Tests (Issue #121)...
+"!GODOT_BIN!" --headless --path . "res://tests/test_pause_gameover_seed_layout.tscn"
+if !ERRORLEVEL! NEQ 0 (
+    echo [FAILED] Pause and Game Over Seed Layout Tests failed.
     pause
     exit /b 1
 )
