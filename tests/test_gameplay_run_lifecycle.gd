@@ -2,6 +2,11 @@ extends "res://tests/test_gameplay_entry_flow.gd"
 ## Two live runs in one process. Reuse Entry Flow's input, portal and walking
 ## helpers, isolated-profile guard, SaveGuard, logger and 60-second watchdog.
 var old_nodes: Array[WeakRef] = []
+const RETRY_RESET_PRECONDITIONS := {
+	"floor_vitality_gained": 2, "potion_max_hp_gained": 4,
+	"potion_cooldown_remaining": 15.0, "thorns_cooldown_remaining": 12.0,
+	"armor_break_cooldown_remaining": 9.0, "lightning_cooldown_remaining": 6.0,
+}
 
 func _timeout() -> void:
 	if finished: return
@@ -43,18 +48,41 @@ func _run() -> void:
 	if failed_count:
 		await _finish()
 		return
-	# Exercise nonzero run statistics through real enemy damage and reward APIs.
+	# Follow the production death -> deferred coin spawn -> natural homing pickup.
+	# Reward-table and Elite multiplier policy stay in their existing suites.
 	var room: Node = dungeon.room_managers[dungeon.get_player_room_index()]
 	var victim: Node = room.enemies[0]
 	var kills_before: int = GameManager.enemies_killed
+	var wallet_before: int = GameManager.coins
+	var earned_before: int = GameManager.run_coins
+	check(get_tree().get_nodes_in_group("coin_pickups").is_empty(), "No unrelated coin pickup precedes the first kill")
 	victim.take_damage(100000)
-	await ticks(3)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	check(GameManager.enemies_killed == kills_before + 1, "Production enemy death updates the first run kill count")
-	GameManager.add_coins(7, false)
+	var pickups: Array = get_tree().get_nodes_in_group("coin_pickups")
+	var spawned_value := 0
+	var owned := not pickups.is_empty()
+	for coin in pickups:
+		spawned_value += int(coin.value)
+		owned = owned and coin.get_script() == GameManager.COIN_PICKUP_SCRIPT \
+			and coin.run_id == first_run and dungeon.is_ancestor_of(coin) and not coin.is_collected()
+	check(owned and spawned_value > 0, "Enemy death spawns real, uncollected coins owned by the first run")
+	check(GameManager.coins == wallet_before and GameManager.run_coins == earned_before,
+		"Coin spawn alone never credits the wallet or run rewards")
+	for unused in 360:
+		if get_tree().get_nodes_in_group("coin_pickups").is_empty() and not is_instance_valid(victim): break
+		await ticks(1)
+	check(not hero.is_dead and get_tree().current_scene == world
+		and get_tree().get_nodes_in_group("coin_pickups").is_empty() and not is_instance_valid(victim),
+		"Live hero naturally collects all kill coins before death or scene teardown")
+	check(GameManager.coins == wallet_before + spawned_value
+		and GameManager.run_coins == earned_before + spawned_value,
+		"Wallet and run rewards increase exactly once by the collected coin value (%d)" % spawned_value)
 	var wallet: int = GameManager.coins
 	var earned: int = GameManager.run_coins
 	var kills: int = GameManager.enemies_killed
-	check(earned >= 7 and kills > 0 and not GameManager.current_recording_frames.is_empty(),
+	check(earned > 0 and kills > 0 and not GameManager.current_recording_frames.is_empty(),
 		"First run has rewards, kills and recorded live input to reset")
 	remember_tree(world) # Weak references also detect detached, unfreed nodes.
 	var first_hero_id: int = hero.get_instance_id()
@@ -80,6 +108,19 @@ func _run() -> void:
 		"Death history preserves the first hero, seed, floor, kills, rewards and replay")
 	check(GameManager.coins == wallet and GameManager.read_wallet_file(GameManager.wallet_path) == wallet,
 		"Death flushes the persistent wallet without awarding run coins twice")
+	check(GameManager.run_coins == earned_before + spawned_value and completed.coins == earned_before + spawned_value
+		and wallet == wallet_before + spawned_value and get_tree().get_nodes_in_group("coin_pickups").is_empty(),
+		"Death animation and Game Over preserve exactly the collected reward with no late or duplicate credit")
+	# Controlled preconditions for run-owned state: avoid lengthy boss/potion
+	# setup. The real Game Over has already paused processing, so every value
+	# remains nonzero until the real Retry calls start_new_run().
+	check(get_tree().paused and hero.is_dead, "Reset preconditions are applied only after real Game Over")
+	for property in RETRY_RESET_PRECONDITIONS:
+		GameManager.set(property, RETRY_RESET_PRECONDITIONS[property])
+		check(GameManager.get(property) == RETRY_RESET_PRECONDITIONS[property] and GameManager.get(property) > 0,
+			"Before Retry, reset state is genuinely nonzero: " + property)
+	check(GameManager.enemies_killed > 0 and GameManager.run_coins > 0
+		and not GameManager.current_recording_frames.is_empty(), "Real kills, collected rewards and recording remain nonzero immediately before Retry")
 	var retry: Button = game_over.get_node("MarginContainer/HBoxContainer/VBoxContainer/Retry_button")
 	check(retry.is_visible_in_tree() and not retry.disabled, "Real Game Over Retry button is available while paused")
 	await click_control(retry)
@@ -96,10 +137,10 @@ func _run() -> void:
 	check(GameManager.current_level == 1 and GameManager.enemies_killed == 0 and GameManager.run_coins == 0
 		and GameManager.current_recording_frames.is_empty() and GameManager.replay_frames.is_empty()
 		and not GameManager.is_replaying, "Retry resets floor, kills, run rewards and recording/replay state")
-	check(GameManager.floor_vitality_gained == 0 and GameManager.potion_max_hp_gained == 0
-		and GameManager.potion_cooldown_remaining == 0.0 and GameManager.thorns_cooldown_remaining == 0.0
-		and GameManager.armor_break_cooldown_remaining == 0.0 and GameManager.lightning_cooldown_remaining == 0.0,
-		"New run starts without old vitality or defensive/potion cooldown state")
+	for property in RETRY_RESET_PRECONDITIONS:
+		check(GameManager.get(property) == 0, "Retry clears previously nonzero state: " + property)
+	check(GameManager.read_wallet_file(GameManager.wallet_path) == wallet,
+		"Retry preserves collected reward on disk without crediting old coins again")
 	check(GameManager.current_seed == SEED and GameManager.custom_seed == SEED
 		and GameManager.seed_mode == GameManager.SEED_MODE_CUSTOM and GameManager.coins == wallet
 		and GameManager.saved_seeds == saved_seeds and GameManager.run_history[0] == completed,
@@ -117,6 +158,9 @@ func _run() -> void:
 	check(GameManager.run_id == first_run + 1 and second.map_seed == SEED and second.current_level == 1
 		and GameManager.enemies_killed == 0 and GameManager.run_coins == 0 and GameManager.coins == wallet,
 		"Second dungeon handoff keeps the Retry identity, seed, reset statistics and persistent wallet")
+	check(next_hero.potion_max_hp_gained == 0 and next_hero.floor_vitality_applied == 0
+		and next_hero.potion_cooldown_remaining == 0.0,
+		"Fresh hero inherits reset progression and cooldowns rather than old run bonuses")
 	check(not get_tree().paused and not GameManager.hall_selecting and next_hero.can_process()
 		and not next_hero.is_training() and get_tree().get_nodes_in_group("training_player").is_empty()
 		and not second_world.get_node("CanvasLayer/game_over_menu").visible, "Second run has no stale Game Over, pause or tutorial input owner")
