@@ -4,6 +4,22 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-18] — Skeleton King: Bịt Lối Đi Phía Bắc Rồi Tường Sụp Trong Cutscene Mở Màn (#122)
+
+- **Lỗi #122**: mảng tường Bắc "bị mất" sau lưng Skeleton King được vẽ sẵn ngay từ đầu tầng, nên khi đi từ hành lang phía trên xuống phòng boss đã thấy 2 mảng đen hai bên lối vào, trước cả khi cutscene giải thích chuyện gì xảy ra.
+- **Trình tự mới của cutscene mở màn** (~7.8 giây, trước đây ~6.5 giây):
+  1. Nhân vật bước vào phòng, cổng đóng, HUD ẩn; lúc này **tường Bắc vẫn còn nguyên**.
+  2. Nếu đấu trường có lối đi vào qua tường Bắc (nằm đúng giữa chỗ tường sẽ vỡ), **lối đi đó bị bịt trước**: hành lang tối dần, hai bên tường khép vào chỗ cửa, rồi ô tilemap được sửa thật (ô cửa thành tường, đoạn hành lang phía trên bị xoá, đầu kia xây tường chặn thành hốc cụt sát phòng bên kia). Phòng boss luôn là phòng lá (chỉ một lối vào), nên đánh xong vẫn ra bằng cổng xuống tầng như cũ.
+  3. Mặt đất rung, **một mảng tường sụp xuống** từ giữa ra hai bên trong 0.6 giây (phủ cả chỗ cửa cũ): gạch rơi xuống sàn thành gạch vụn, bụi bốc lên, để lộ khoảng tối phía sau.
+  4. Nhân vật thắc mắc về chỗ tường vừa sụp: "Hả...? Sao bức tường tự dưng sụp mất một mảng thế kia?".
+  5. Hai đốm mắt hồng loé lên trong khoảng tối, **King hiện ra**, đập tay xuống tường, nhân vật giật mình lùi lại, rồi trận đấu bắt đầu như cũ.
+- Tường đã sụp thì giữ nguyên sau khi King chết. Nếu cutscene không chạy được (không có nhân vật) thì tường hiện vỡ ngay; tắt cutscene (`intro_enabled = false`, dùng trong test) thì tường vỡ sẵn như trước.
+- **Combat Replay khớp**: hiệu ứng sụp chạy theo `_physics_process` của King (`WallGap.step(delta)`), không Tween / Timer, gạch rơi theo thông số cố định (không RNG).
+- **Mã**: `skeleton_king_passage_seal.gd` (mới: bịt lối đi phía Bắc), `skeleton_king_wall_gap.gd` (trạng thái tường còn nguyên / đang sụp / đã vỡ, gạch rơi, bụi), `skeleton_king.gd` (`seal_top_passage()`, `break_wall()`, `break_wall_now()`), `skeleton_king_intro.gd` (mốc `SEAL_AT`, `BREAK_AT`, lời thoại mới, các mốc sau lùi 1.3 giây).
+- **Kiểm thử**: `test_skeleton_king` **65/65** (thêm SK-INTRO-01b: trước khi vào phòng tường còn nguyên; SK-INTRO-06b: lúc nhân vật bước vào chưa ai nói gì, tường chưa sụp; SK-INTRO-06a: lối đi phía Bắc (nếu có) bị bịt trước khi tường sụp; SK-INTRO-06c: tường sụp (rung, gạch rơi) trước lời thoại; SK-INTRO-07 kiểm lời thoại mới; SK-17b kiểm tường vẫn vỡ sau khi King chết; SK-SEAL-01 → 04 với đấu trường có cửa phía Bắc (seed ALOALO12 tầng 3): lối đi tối dần và bị bịt thành tường, hành lang phía trên biến mất, chỗ vỡ phủ đủ 14 ô, rồi mới sụp).
+
+---
+
 ## [2026-12-18] — Sửa Lỗi Co Layout Pause Menu & Game Over Menu Khi Lưu Seed (#121)
 
 - **Giữ nguyên thông tin run trên Pause Menu** (`Menu/pause menu/pause_menu.gd`): không ghi đè `info_label.text` (`Seed • Floor • Enemies Slain • Coins`) khi bấm **RECORD SEED TO CHRONICLES**, tránh việc `VBoxContainer` co hẹp về 260px và làm xê dịch toàn bộ cột nút ngay dưới con trỏ chuột.
