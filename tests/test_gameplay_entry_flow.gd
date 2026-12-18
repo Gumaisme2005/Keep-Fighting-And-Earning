@@ -198,4 +198,5 @@ func _finish() -> void:
 	for message in errors.messages: printerr("[RUNTIME] ", message)
 	check(errors.messages.is_empty(), "Entry flow and cleanup produce no script/runtime errors")
 	print("TEST RESULTS: %d PASSED, %d FAILED" % [passed_count, failed_count])
+	print("[GAMEPLAY_ENTRY_FLOW_COMPLETE]")
 	get_tree().quit(1 if failed_count else 0)

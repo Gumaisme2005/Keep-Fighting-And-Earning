@@ -13,6 +13,7 @@ import subprocess
 import time
 import tempfile
 import hashlib
+from collections import Counter
 
 from run_issue75_acceptance import analyze_output
 
@@ -23,7 +24,11 @@ INTEGRATION_SUITES = {'test_tutorial_transition_safety', 'test_tutorial_final_re
 TRACE_SUITES = INTEGRATION_SUITES | {'test_tutorial_movement', 'test_tutorial_combat', 'test_tutorial_hero_skills',
                 'test_tutorial_inventory', 'test_tutorial_survival',
                 'test_tutorial_inventory_isolation', 'test_tutorial_end_to_end'}
+GAMEPLAY_SUITES = {'test_gameplay_integration_smoke', 'test_gameplay_entry_flow'}
+CROSS_FPS_SUITES = TRACE_SUITES | GAMEPLAY_SUITES | {'test_tutorial_pyrois_probe'}
 MARKERS = {'test_tutorial_framework': '[TUTORIAL_FRAMEWORK_COMPLETE]',
+           **{name: '[' + name.removeprefix('test_').upper() + '_COMPLETE]'
+              for name in GAMEPLAY_SUITES},
            'test_tutorial_cold_relaunch': '[TUTORIAL_COLD_RELAUNCH_COMPLETE]',
            'test_tutorial_pyrois_probe': '[TUTORIAL_PYROIS_PROBE_COMPLETE]',
            **{name: '[TUTORIAL_' + name.removeprefix('test_tutorial_').upper() + '_COMPLETE]'
@@ -116,6 +121,9 @@ def inspect_result(suite, output, code):
         result['completion_marker'] = (
             output.splitlines().count(MARKERS[suite]) == 1
             and bool(re.search(r'^TEST RESULTS: [1-9]\d* PASSED, 0 FAILED$', output, re.M)))
+    if suite in GAMEPLAY_SUITES:
+        summaries = [line for line in output.splitlines() if line.startswith('TEST RESULTS:')]
+        result['completion_marker'] = result['completion_marker'] and len(summaries) == 1
     required = list(REQUIRED_EVIDENCE.get(suite, []))
     if suite in HERO_EVIDENCE:
         required += [HERO_EVIDENCE[suite] + str(hero) + ' ' for hero in range(8)]
@@ -139,6 +147,12 @@ def compare_traces(first, second):
     return bool(first) and bool(second) and first == second
 
 
+def cross_fps_complete(suites, results):
+    expected = {(suite, fps) for suite in suites if suite in CROSS_FPS_SUITES for fps in (30, 144)}
+    actual = Counter((r['suite'], r['fps']) for r in results if r['suite'] in CROSS_FPS_SUITES)
+    return actual == Counter({job: 1 for job in expected})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--godot', required=True)
@@ -147,7 +161,7 @@ def main():
     parser.add_argument('--fps', type=int, default=144)
     parser.add_argument('--graphical', action='store_true', help='Run actual window rendering instead of headless')
     parser.add_argument('--capture', action='store_true', help='Save GUI-assisted screenshots inside disposable user data')
-    parser.add_argument('--cross-fps', action='store_true', help='Require matching nonempty 30/144 FPS traces for training suites')
+    parser.add_argument('--cross-fps', action='store_true', help='Run supported suites at 30/144 FPS; require matching nonempty traces for trace suites')
     args = parser.parse_args()
     godot = args.godot
     if os.name == 'nt':
@@ -167,7 +181,7 @@ def main():
         if not scene.is_file() and not script.is_file():
             parser.error('Missing suite: ' + suite)
         extra = ['res://tests/' + scene.name] if scene.is_file() else ['--script', 'res://tests/' + script.name]
-        for fps in ([30, 144] if args.cross_fps and (suite in TRACE_SUITES or suite == 'test_tutorial_pyrois_probe') else [args.fps]):
+        for fps in ([30, 144] if args.cross_fps and suite in CROSS_FPS_SUITES else [args.fps]):
             jobs.append((suite, fps, extra))
     invocation = prepare()
     print('Evidence directory: ' + str(invocation), flush=True)
@@ -204,6 +218,10 @@ def main():
             result['ok'] = result['ok'] and bool(trace)
         (invocation / (suite + '_' + str(fps) + '.log')).write_text(output, encoding='utf-8')
         results.append(result)
+        # Keep completed evidence available if CI cancels a later process.
+        (invocation / 'results.json').write_text(json.dumps(dict(
+            results=results, comparisons=[],
+            fps_complete=not args.cross_fps or cross_fps_complete(args.suites, results)), indent=2), encoding='utf-8')
         print(json.dumps(result), flush=True)
         if suite == 'import' and not result['ok']:
             break
@@ -214,8 +232,9 @@ def main():
                 comparison = dict(suite=suite, trace_match=compare_traces(traces.get((suite, 30)), traces.get((suite, 144))))
                 comparisons.append(comparison)
                 print(json.dumps(comparison), flush=True)
-    (invocation / 'results.json').write_text(json.dumps(dict(results=results, comparisons=comparisons), indent=2), encoding='utf-8')
-    return 0 if len(results) == len(jobs) and all(r['ok'] for r in results) and all(c['trace_match'] for c in comparisons) else 1
+    fps_complete = not args.cross_fps or cross_fps_complete(args.suites, results)
+    (invocation / 'results.json').write_text(json.dumps(dict(results=results, comparisons=comparisons, fps_complete=fps_complete), indent=2), encoding='utf-8')
+    return 0 if fps_complete and len(results) == len(jobs) and all(r['ok'] for r in results) and all(c['trace_match'] for c in comparisons) else 1
 
 
 if __name__ == '__main__':
