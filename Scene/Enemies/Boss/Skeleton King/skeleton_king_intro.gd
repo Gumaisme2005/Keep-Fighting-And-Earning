@@ -1,10 +1,13 @@
 extends Node
-## Cutscene mở màn của Skeleton King (chạy mỗi lần bước vào đấu trường, ~6.4 giây, không bỏ qua):
+## Cutscene mở màn của Skeleton King (chạy mỗi lần bước vào đấu trường, ~7.8 giây, không bỏ qua):
 ##   1. Cổng đóng, HUD ẩn đi, nhân vật bị khoá điều khiển, tự bước thêm vài bước vào phòng; camera quay cận.
-##   2. Nhân vật thắc mắc (bong bóng thoại): sao chỗ tường này lại bị mất một mảng?
-##   3. Mặt đất rung, hai đốm mắt hồng loé lên trong bóng tối, King hiện dần từ bóng tối rồi sáng rõ.
-##   4. King đập tay xuống tường: rung mạnh, nhân vật giật mình lùi lại ("C-cái gì thế kia?!").
-##   5. HUD hiện lại, trả quyền điều khiển, King thức dậy (pha lê, thanh máu, banner) và trận đấu bắt đầu.
+##      Lúc này tường Bắc vẫn còn nguyên. Nếu có lối đi vào phòng qua tường Bắc, lối đi đó tối dần rồi
+##      bị bịt kín thành tường (skeleton_king_passage_seal.gd).
+##   2. Mặt đất rung, một mảng tường Bắc sụp xuống (gạch rơi, bụi bốc lên), để lộ khoảng tối phía sau.
+##   3. Nhân vật thắc mắc (bong bóng thoại) về mảng tường vừa sụp.
+##   4. Mặt đất rung, hai đốm mắt hồng loé lên trong khoảng tối, King hiện dần rồi sáng rõ.
+##   5. King đập tay xuống tường: rung mạnh, nhân vật giật mình lùi lại ("C-cái gì thế kia?!").
+##   6. HUD hiện lại, trả quyền điều khiển, King thức dậy (pha lê, thanh máu, banner) và trận đấu bắt đầu.
 ##
 ## Mọi bước chạy theo _physics_process của King (step(delta) với delta vật lý cố định) và nhân vật bị tắt xử lý
 ## vật lý trong lúc cutscene, nên khung hình không được ghi / không bị đọc: Combat Replay vẫn khớp từng khung.
@@ -14,24 +17,26 @@ signal finished
 const SpeechBubble = preload("res://Scene/UI/SpeechBubble.gd")
 const CutsceneUtil = preload("res://Scene/Cutscene/CutsceneUtil.gd")
 
-const LINE_WONDER := "Hửm...? Sao chỗ tường này lại bị mất một mảng?"
+const LINE_WONDER := "Hả...? Sao bức tường tự dưng sụp mất một mảng thế kia?"
 const LINE_SHOCK := "C-cái gì thế kia?!"
 
 # Mốc thời gian (giây kể từ lúc cổng đóng)
 const WALK_END := 0.6
-const WONDER_AT := 0.75
-const WONDER_END := 2.6
-const PULL_BACK_AT := 2.6            # camera lùi từ cảnh cận (nhân vật + chỗ tường mất) ra toàn đấu trường
+const SEAL_AT := 0.65                # lối đi phía Bắc tối dần rồi bị bịt (xong sau PassageSeal.SEAL_TIME)
+const BREAK_AT := 1.3                # mảng tường Bắc bắt đầu sụp (sụp hết sau WallGap.COLLAPSE_TIME)
+const WONDER_AT := 2.1               # nhân vật hỏi về mảng tường vừa sụp
+const WONDER_END := 3.9
+const PULL_BACK_AT := 3.9            # camera lùi từ cảnh cận (nhân vật + chỗ tường sụp) ra toàn đấu trường
 const PULL_BACK_TIME := 1.0
-const RUMBLE_AT := 2.8
-const EYES_AT := 3.2
-const EMERGE_AT := 3.45
-const EMERGE_END := 4.15
-const LIGHT_END := 4.75
-const SLAM_AT := 4.5                 # nắm đấm chạm tường ở khung 8 (~0.67 s sau)
+const RUMBLE_AT := 4.1
+const EYES_AT := 4.5
+const EMERGE_AT := 4.75
+const EMERGE_END := 5.45
+const LIGHT_END := 6.05
+const SLAM_AT := 5.8                 # nắm đấm chạm tường ở khung 8 (~0.67 s sau)
 const STEP_BACK_TIME := 0.35
-const SHOCK_END := 6.3
-const DURATION := 6.5
+const SHOCK_END := 7.6
+const DURATION := 7.8
 
 const WALK_IN := 24.0                 # px nhân vật tự bước thêm vào phòng
 const STEP_BACK := 30.0               # px nhân vật lùi lại khi King đập tay
@@ -71,6 +76,12 @@ func step(delta: float) -> bool:
 		_begin()
 	time += delta
 	_step_hero()
+	if _once("seal", SEAL_AT):
+		king.seal_top_passage()
+	if _once("break", BREAK_AT):
+		king.break_wall()
+		_sfx("hit", 0.45, 0.5)
+		_sfx("portal", 0.45, 0.5)
 	if _once("wonder", WONDER_AT):
 		bubble.say(LINE_WONDER)
 	if _once("wonder_end", WONDER_END):
@@ -203,6 +214,8 @@ func _finish() -> void:
 	done = true
 	if is_instance_valid(king) and king.sprite != null:
 		king.sprite.modulate = Color.WHITE
+	if is_instance_valid(king) and is_instance_valid(king.wall_gap) and not king.wall_gap.is_broken():
+		king.break_wall_now()
 	if is_instance_valid(eyes):
 		eyes.queue_free()
 	if is_instance_valid(bubble):
