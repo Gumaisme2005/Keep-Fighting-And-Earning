@@ -35,9 +35,9 @@ jobs:
       - name: Verify Tutorial evidence runner rejects incomplete or failed suites
         run: python3 -m unittest discover -s tests -p test_tutorial_runner.py -v
 
-      - name: Gate Gameplay Smoke Test and Entry Flow at 30 and 144 FPS
-        timeout-minutes: 10
-        run: python3 tests/run_tutorial_verification.py --godot godot --timeout 90 --cross-fps --suites test_gameplay_integration_smoke test_gameplay_entry_flow
+      - name: Gate Gameplay Smoke, Entry Flow and Run Lifecycle at 30 and 144 FPS
+        timeout-minutes: 15
+        run: python3 tests/run_tutorial_verification.py --godot godot --timeout 90 --cross-fps --suites test_gameplay_integration_smoke test_gameplay_entry_flow test_gameplay_run_lifecycle
 
       - name: Verify Issue 75 evidence runner rejects incomplete or failed suites
         run: python3 -m unittest discover -s tests -p test_issue75_runner.py -v

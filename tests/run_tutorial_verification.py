@@ -24,7 +24,7 @@ INTEGRATION_SUITES = {'test_tutorial_transition_safety', 'test_tutorial_final_re
 TRACE_SUITES = INTEGRATION_SUITES | {'test_tutorial_movement', 'test_tutorial_combat', 'test_tutorial_hero_skills',
                 'test_tutorial_inventory', 'test_tutorial_survival',
                 'test_tutorial_inventory_isolation', 'test_tutorial_end_to_end'}
-GAMEPLAY_SUITES = {'test_gameplay_integration_smoke', 'test_gameplay_entry_flow'}
+GAMEPLAY_SUITES = {'test_gameplay_integration_smoke', 'test_gameplay_entry_flow', 'test_gameplay_run_lifecycle'}
 CROSS_FPS_SUITES = TRACE_SUITES | GAMEPLAY_SUITES | {'test_tutorial_pyrois_probe'}
 MARKERS = {'test_tutorial_framework': '[TUTORIAL_FRAMEWORK_COMPLETE]',
            **{name: '[' + name.removeprefix('test_').upper() + '_COMPLETE]'

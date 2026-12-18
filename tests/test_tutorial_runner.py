@@ -42,13 +42,15 @@ class TutorialRunnerTests(unittest.TestCase):
     def test_gameplay_cross_fps_coverage_rejects_missing_duplicate_or_wrong_rate(self):
         complete = [dict(suite=suite, fps=fps) for suite in sorted(GAMEPLAY_SUITES) for fps in (30, 144)]
         self.assertTrue(cross_fps_complete(GAMEPLAY_SUITES, complete))
-        for index in range(4):
+        for index in range(len(complete)):
             missing = complete[:index] + complete[index + 1:]
             self.assertFalse(cross_fps_complete(GAMEPLAY_SUITES, missing))
             self.assertFalse(cross_fps_complete(GAMEPLAY_SUITES, complete + [complete[index]]))
             self.assertFalse(cross_fps_complete(GAMEPLAY_SUITES, missing + [dict(suite=complete[index]['suite'], fps=60)]))
 
-    def test_gameplay_schedules_four_runs_one_import_and_independent_profiles(self):
+    def test_gameplay_schedules_all_suites_one_import_and_independent_profiles(self):
+        self.assertEqual(GAMEPLAY_SUITES, {'test_gameplay_integration_smoke', 'test_gameplay_entry_flow',
+                                         'test_gameplay_run_lifecycle'})
         for failure in ('none', 'runtime', 'timeout', 'exit', 'import'):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
                 invocation = Path(folder)
