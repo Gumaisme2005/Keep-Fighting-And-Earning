@@ -15,6 +15,7 @@ const SpeechBubble = preload("res://Scene/UI/SpeechBubble.gd")
 const CutsceneUtil = preload("res://Scene/Cutscene/CutsceneUtil.gd")
 
 const LINE_WONDER := "Hửm...? Sao chỗ tường này lại bị mất một mảng?"
+const LINE_WONDER_INTACT := "Hửm...? Có thứ gì đó đang ẩn trong bóng tối phía sau bức tường..."
 const LINE_SHOCK := "C-cái gì thế kia?!"
 
 # Mốc thời gian (giây kể từ lúc cổng đóng)
@@ -72,7 +73,8 @@ func step(delta: float) -> bool:
 	time += delta
 	_step_hero()
 	if _once("wonder", WONDER_AT):
-		bubble.say(LINE_WONDER)
+		var has_gap: bool = not is_instance_valid(king) or not king.has_method("has_visible_wall_gap") or king.has_visible_wall_gap()
+		bubble.say(LINE_WONDER if has_gap else LINE_WONDER_INTACT)
 	if _once("wonder_end", WONDER_END):
 		bubble.hide_bubble()
 	if _once("pull_back", PULL_BACK_AT):

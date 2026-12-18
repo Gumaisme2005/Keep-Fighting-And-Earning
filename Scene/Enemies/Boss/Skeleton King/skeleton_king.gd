@@ -225,9 +225,13 @@ func _awaken() -> void:
 	if get_tree():
 		get_tree().call_group("game_ui", "show_banner", "THE SKELETON KING RISES — SHATTER HIS SOUL CRYSTALS!", Color(0.9, 0.45, 1.0))
 
+## True when the missing-wall breach is actually painted (no north corridor cuts through it).
+func has_visible_wall_gap() -> bool:
+	return is_instance_valid(wall_gap) and wall_gap.has_method("has_visible_gap") and wall_gap.has_visible_gap()
+
 ## The broken wall stays broken after the King is gone (the gap outlives him on the tilemap).
 func _leave_wall_gap() -> void:
-	if is_instance_valid(wall_gap) and is_instance_valid(tilemap) and wall_gap.get_parent() == self:
+	if has_visible_wall_gap() and is_instance_valid(tilemap) and wall_gap.get_parent() == self:
 		wall_gap.reparent(tilemap, true)
 		wall_gap.z_index = z_index
 
