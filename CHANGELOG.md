@@ -4,6 +4,14 @@ Tất cả các thay đổi, sửa lỗi và cập nhật của dự án **Keep 
 
 ---
 
+## [2026-12-18] — Sửa Lỗi 2 Mảng Đen Hai Bên Lối Vào Hành Lang Phía Bắc (#122)
+
+- **Không vẽ mảng đen `WallGap` cắt ngang lối vào hành lang phía Bắc** (`Scene/Enemies/Boss/Skeleton King/skeleton_king_wall_gap.gd`): bổ sung `has_corridor_conflict()` và `has_visible_gap()` kiểm tra giao nhau giữa lối vào hành lang phía Bắc (gồm cả 2 ô góc tường hành lang) với vùng tường vỡ 14 ô và mép vỡ `BITE_LEFT`/`BITE_RIGHT`. Khi hành lang dọc đi vào đấu trường Skeleton King từ phía trên (như seed `ALOALO12` tầng 3 phòng 13), `WallGap` không vẽ 2 mảng đen, không cắt cụt góc tường hành lang và ẩn `DarknessSpill` / `Rubble` để tường trên nối liền tới tường hành lang và ánh sáng sàn đồng đều như các phòng khác. Các đấu trường có tường Bắc liền (không có hành lang phía trên) vẫn giữ nguyên mảng tường vỡ 14 ô.
+- **Đồng bộ hậu chiến và lời thoại mở màn** (`Scene/Enemies/Boss/Skeleton King/skeleton_king.gd`, `skeleton_king_intro.gd`): bổ sung `has_visible_wall_gap()`, chỉ giữ lại node `WallGap` trên `tilemap` khi mảng tường vỡ thực sự hiển thị, và dùng câu thoại `LINE_WONDER_INTACT` khi bước vào đấu trường có tường Bắc liền nguyên.
+- **Kiểm thử**: mở rộng `test_skeleton_king` (**63/63**, bổ sung `SK-GAP-01` → `SK-GAP-06`) kiểm tra biên giao cắt hành lang/góc tường, xác minh seed `ALOALO12` tầng 3 không còn mảng đen hay bóng tràn, lời thoại mở màn và trạng thái sau khi hạ boss, đồng thời xác minh `ALOALO12` tầng 6 và `ALOALO1234` tầng 3 vẫn giữ nguyên tường vỡ 14 ô.
+
+---
+
 ## [2026-12-17] — Sửa Lỗi Crash Boss Chimera Scorpion Khi Nổi Điên Giữa Đòn Rocks (#119)
 
 - **Sửa lỗi `Out of bounds get index '5'` trong `_step_rocks()`** (`Scene/Enemies/Boss/Scorpion/scorpion_boss.gd`): cố định số lượng đá rơi theo `targets.size()` thay vì tính lại `count := 7 if enraged else 5` ở mỗi khung, tránh truy cập ngoài biên mảng khi boss chuyển sang Phase 2 (`enraged`) lúc đang thực hiện kỹ năng Rocks.
