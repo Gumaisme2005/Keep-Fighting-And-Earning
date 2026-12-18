@@ -5,6 +5,7 @@ extends Node
 const WORLD_SCENE := preload("res://world.tscn")
 const LaserVolley := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_laser.gd")
 const Intro := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_intro.gd")
+const PassageSeal := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_passage_seal.gd")
 const Meeting := preload("res://Scene/Cutscene/villain_meeting_cutscene.gd")
 
 var passed := 0
@@ -26,6 +27,7 @@ func _ready() -> void:
 	print("\n=== SKELETON KING TESTS ===")
 	_test_floor_rotation_and_layout()
 	await _test_boss_fight()
+	await _test_passage_seal()
 	print("[SUMMARY] SKELETON KING: %d PASSED | %d FAILED" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -91,20 +93,24 @@ func _recorded_ticks() -> int:
 		n += int(f.get("repeat", 1))
 	return n
 
-## Missing wall + intro cutscene: the King hides in the dark gap, the hero wonders, the King emerges and slams,
-## the hero steps back, then the fight starts. Fixed length, hero input frozen (nothing recorded for the replay).
+## Missing wall + intro cutscene: the top wall is whole until the hero walks in, then a chunk caves in, the hero
+## wonders about it, the King emerges from the dark gap and slams, the hero steps back, then the fight starts.
+## Fixed length, hero input frozen (nothing recorded for the replay).
 func _test_intro_cutscene(gen: TileMap, king: Node2D, room: Rect2i, player: Node2D) -> void:
 	var gap: Node2D = king.wall_gap
 	var gap_rect: Rect2 = gap.gap_rect() if is_instance_valid(gap) else Rect2()
 	_check(is_instance_valid(gap) and gap.get_index() < king.sprite.get_index()
 		and absf(gap_rect.end.y - (room.position.y * 16.0 - king.position.y)) < 0.5 and gap_rect.size.y == 16.0
 		and gap_rect.size.x == 14 * 16.0 and absf(gap_rect.get_center().x) < 0.5,
-		"SK-INTRO-01: A 14-tile chunk of the top wall behind the King is missing (dark gap, drawn behind him)", str(gap_rect))
+		"SK-INTRO-01: The gap is a 14-tile chunk of the top wall right behind the King (drawn behind him)", str(gap_rect))
+	_check(is_instance_valid(gap) and gap.broken == 0.0 and not gap.collapsing and not gap.rubble.visible and gap.spill.amount == 0.0,
+		"SK-INTRO-01b: Before anyone enters, the top wall is still whole (no dark gap, no rubble yet)")
 	var wall_cell := Vector2i(room.position.x + int(room.size.x * 0.5) - 3, room.position.y - 1)
 	_check(gen.get_cell_source_id(gen.LAYER_FLOOR, wall_cell) != -1, "SK-INTRO-02: The gap is only painted - wall tiles and collision stay")
 	_check(king.sprite.modulate.a == 0.0 and king.has_intro_cutscene() and not king.is_active,
 		"SK-INTRO-03: Before anyone enters, the King hides in the darkness (invisible)")
 
+	var north_doors: Array[Vector2i] = PassageSeal.find_north_doors(gen, room)
 	var announced := [0]
 	gen.boss_spawned.connect(func(_b): announced[0] += 1)
 	var rec_before: int = _recorded_ticks()
@@ -128,12 +134,38 @@ func _test_intro_cutscene(gen: TileMap, king: Node2D, room: Rect2i, player: Node
 	var huds := _hud_layers()
 	_check(not huds.is_empty() and huds.all(func(l): return not l.visible and not l.is_processing_unhandled_input()),
 		"SK-INTRO-05b: The whole HUD is hidden (and its hotkeys off) while the cutscene plays", "%d layer(s)" % huds.size())
-	await _frames(int(0.9 * 60))
+	while intro.time < Intro.WALK_END + 0.05:
+		await _frames(1)
 	var walked: float = player.global_position.distance_to(p0)
 	_check(walked > 18.0 and walked < 26.0 and player.global_position.distance_to(gen.to_global(gen.map_to_local(room.get_center()))) < p0.distance_to(gen.to_global(gen.map_to_local(room.get_center()))),
 		"SK-INTRO-06: The hero takes a few steps into the arena on their own", "%.1f px" % walked)
-	_check(intro.bubble.visible and intro.bubble.label.text == Intro.LINE_WONDER and king.sprite.modulate.a == 0.0,
-		"SK-INTRO-07: The hero wonders aloud about the missing wall while the King is still hidden", intro.bubble.label.text)
+	_check(gap.broken == 0.0 and not intro.bubble.visible,
+		"SK-INTRO-06b: While the hero walks in, the wall is still whole and nobody has spoken yet")
+	while intro.time < Intro.SEAL_AT + PassageSeal.SEAL_TIME + 0.05:
+		await _frames(1)
+	var sealed: bool = gap.broken == 0.0 and is_instance_valid(king.passage_seal)
+	if not north_doors.is_empty():
+		var mid: Vector2i = north_doors[north_doors.size() / 2]
+		for d in north_doors:
+			sealed = sealed and gen.get_cell_source_id(gen.LAYER_FLOOR, d) != -1 and gen.get_cell_atlas_coords(gen.LAYER_FLOOR, d) != gen.FLOOR_COORD \
+				and not king.room_manager.entrances.has(d)
+		sealed = sealed and gen.get_cell_source_id(gen.LAYER_FLOOR, mid + Vector2i(0, -3)) == -1 and gap.open_columns.is_empty() \
+			and gap.dark_columns().size() == 14
+	else:
+		sealed = sealed and not king.passage_seal.has_passage()
+	_check(sealed, "SK-INTRO-06a: Before the wall breaks, the passage through the top wall fades out and is walled off",
+		"%d north door cell(s)" % north_doors.size())
+	while intro.time < Intro.BREAK_AT + 0.25:
+		await _frames(1)
+	var breaking: bool = gap.collapsing and gap.broken > 0.0 and gap.broken < 1.0 and not gap.chunks.is_empty() and king.shake_left > 0.0
+	while intro.time < Intro.WONDER_AT - 0.05:
+		await _frames(1)
+	_check(breaking and gap.broken == 1.0 and not intro.bubble.visible and king.sprite.modulate.a == 0.0,
+		"SK-INTRO-06c: Then a chunk of the top wall caves in (rumble, falling bricks) before anyone speaks", "broken=%.2f" % gap.broken)
+	while intro.time < Intro.WONDER_AT + 0.1:
+		await _frames(1)
+	_check(intro.bubble.visible and intro.bubble.label.text == Intro.LINE_WONDER and king.sprite.modulate.a == 0.0 and gap.broken == 1.0,
+		"SK-INTRO-07: The hero wonders aloud about the wall that just caved in while the King is still hidden", intro.bubble.label.text)
 	var cam: Camera2D = get_viewport().get_camera_2d()
 	_check(cam != null and cam.name == "SkeletonKingArenaCamera" and cam.zoom.x > float(king._arena_view()[1]) + 0.3,
 		"SK-INTRO-08: The camera first moves in close on the hero and the gap", "zoom=%s" % (str(cam.zoom) if cam != null else "none"))
@@ -302,6 +334,70 @@ func _test_story_cutscene(gen: TileMap, player: Node2D) -> void:
 	await _wait_until(func(): return cs2_ref.get_ref() == null, 4.0)
 	gate.queue_free()
 
+## Đấu trường có lối đi vào qua tường Bắc (seed ALOALO12, tầng 3): trước khi tường sụp, lối đi đó tối dần rồi
+## bị bịt thành tường, hành lang phía trên biến mất, rồi mảng tường sụp phủ cả chỗ cửa cũ.
+func _test_passage_seal() -> void:
+	GameManager.set_character_by_index(4)
+	GameManager.current_seed = "ALOALO12"
+	GameManager.current_level = 3
+	var world = WORLD_SCENE.instantiate()
+	add_child(world)
+	await _frames(4)
+	var gen: TileMap = world.get_node("TileMap")
+	var king = gen.active_boss
+	if not is_instance_valid(king) or king.name != "SkeletonKing":
+		_check(false, "SK-SEAL-00: ALOALO12 floor 3 has the Skeleton King arena")
+		world.queue_free()
+		return
+	var room: Rect2i = gen.generated_rooms[gen.skeleton_king_room_index]
+	var doors: Array[Vector2i] = PassageSeal.find_north_doors(gen, room)
+	var mid: Vector2i = doors[doors.size() / 2] if not doors.is_empty() else Vector2i.ZERO
+	var corridor_above: Vector2i = mid + Vector2i(0, -3)
+	_check(doors.size() == 5 and king.wall_gap.open_columns.size() == 5 and gen.get_cell_atlas_coords(gen.LAYER_FLOOR, corridor_above) == gen.FLOOR_COORD,
+		"SK-SEAL-01: This arena is entered through a 5-tile doorway in the top wall, right where the wall will break",
+		"%d door cell(s)" % doors.size())
+	if doors.is_empty():
+		world.queue_free()
+		return
+	var player: Node2D = gen._resolve_player_node()
+	player.max_hp = 999
+	player.hp = 999
+	player.global_position = gen.to_global(gen.map_to_local(room.get_center() + Vector2i(0, -4)))
+	var waited := 0
+	while not king.is_intro_playing() and waited < 60:
+		await _frames(1)
+		waited += 1
+	var intro: Node = king.intro
+	if intro == null:
+		_check(false, "SK-SEAL-02: The intro starts")
+		world.queue_free()
+		return
+	while intro.time < Intro.SEAL_AT + PassageSeal.SEAL_TIME * 0.5:
+		await _frames(1)
+	var fading: bool = is_instance_valid(king.passage_seal) and king.passage_seal.running and not king.passage_seal.applied \
+		and gen.get_cell_atlas_coords(gen.LAYER_FLOOR, mid) == gen.FLOOR_COORD and king.wall_gap.broken == 0.0
+	while intro.time < Intro.SEAL_AT + PassageSeal.SEAL_TIME + 0.05:
+		await _frames(1)
+	var walled := true
+	for d in doors:
+		walled = walled and gen.get_cell_source_id(gen.LAYER_FLOOR, d) != -1 and gen.get_cell_atlas_coords(gen.LAYER_FLOOR, d) != gen.FLOOR_COORD \
+			and gen.get_cell_source_id(2, d) == -1 and not king.room_manager.entrances.has(d)
+	var cap: int = king.passage_seal.cap_row
+	_check(fading and walled and gen.get_cell_source_id(gen.LAYER_FLOOR, corridor_above) == -1
+		and gen.get_cell_source_id(gen.LAYER_FLOOR, Vector2i(mid.x, cap)) != -1
+		and gen.get_cell_atlas_coords(gen.LAYER_FLOOR, Vector2i(mid.x, cap)) != gen.FLOOR_COORD
+		and king.wall_gap.broken == 0.0 and not intro.bubble.visible,
+		"SK-SEAL-02: First the passage fades out and is walled off: the doorway becomes wall, the corridor above is gone, its far end capped",
+		"cap row %d, door row %d" % [cap, room.position.y - 1])
+	_check(king.wall_gap.open_columns.is_empty() and king.wall_gap.dark_columns().size() == 14,
+		"SK-SEAL-03: With the doorway gone, the coming collapse covers the whole 14-tile chunk")
+	while intro.time < Intro.BREAK_AT + 0.7:
+		await _frames(1)
+	_check(king.wall_gap.broken == 1.0 and gen.get_cell_atlas_coords(gen.LAYER_FLOOR, mid) != gen.FLOOR_COORD,
+		"SK-SEAL-04: Only then does the wall cave in (the doorway stays solid wall behind the dark gap)")
+	world.queue_free()
+	await _frames(2)
+
 func _test_boss_fight() -> void:
 	GameManager.set_character_by_index(2)
 	GameManager.current_seed = "ALOALO1234"
@@ -462,6 +558,7 @@ func _test_boss_fight() -> void:
 	_check(not is_instance_valid(king) and portal_found and cam_after != null and cam_after.name == "Camera2D",
 		"SK-17: After the death animation the arena unlocks, a portal opens and the hero camera returns")
 	var gap_left := gen.get_node_or_null("WallGap")
-	_check(gap_left != null and gap_left.z_index == 1, "SK-17b: The broken wall stays broken after the King is gone")
+	_check(gap_left != null and gap_left.z_index == 1 and gap_left.broken == 1.0 and gap_left.rubble.visible,
+		"SK-17b: The broken wall stays broken after the King is gone")
 	await _test_story_cutscene(gen, player)
 	world.queue_free()
