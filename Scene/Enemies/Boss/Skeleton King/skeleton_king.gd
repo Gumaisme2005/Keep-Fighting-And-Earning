@@ -11,8 +11,9 @@ extends Node2D
 ##   • Cast  -> SUMMON: calls the dungeon's existing enemies into the arena.
 ## Below 50% HP he becomes enraged: faster, more crystals, harsher patterns.
 ##
-## Intro cutscene (skeleton_king_intro.gd): until the arena seals he hides in the
-## darkness behind a missing chunk of the top wall (skeleton_king_wall_gap.gd).
+## Intro cutscene (skeleton_king_intro.gd): until the arena seals he hides in the darkness behind the
+## top wall; once the hero is inside, a chunk of that wall caves in (skeleton_king_wall_gap.gd) and he
+## emerges from the gap.
 ## Entering plays a fixed-length cutscene (hero wonders about the wall, the King
 ## emerges and slams, the hero steps back) before he awakens and the fight starts.
 
@@ -27,6 +28,7 @@ const LaserVolley = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_kin
 const Atmosphere = preload("res://Scene/Map/dungeon_atmosphere.gd")
 const IntroScript = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_intro.gd")
 const WallGap = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_wall_gap.gd")
+const PassageSeal = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_passage_seal.gd")
 
 const BOSS_NAME: String = "SKELETON KING — LORD OF THE BARROW-DOWNS"
 const SPRITE_DIR := "res://Assets/Character/Skeleton King/"
@@ -110,6 +112,7 @@ var intro_enabled: bool = true
 var intro_played: bool = false
 var intro: Node = null
 var wall_gap: Node2D
+var passage_seal: Node2D
 
 static var _frames_cache: SpriteFrames
 
@@ -172,11 +175,14 @@ func _ready() -> void:
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	sprite.material = unshaded
-	# Hidden in the darkness behind the missing wall until the intro calls him out
+	# Hidden in the darkness behind the top wall until the intro calls him out
 	# (without the intro: dormant and dim until the arena seals, as before).
 	sprite.modulate = Color(0, 0, 0, 0) if intro_enabled else Color(0.42, 0.42, 0.5)
 	wall_gap = WallGap.new()
 	wall_gap.open_columns = _top_door_columns()
+	# With the intro the wall is still whole until the hero walks in (the intro breaks it);
+	# without it the chunk is missing from the start, as before.
+	wall_gap.start_intact = intro_enabled
 	add_child(wall_gap)
 	add_child(sprite)
 	_play("idle")
@@ -195,6 +201,11 @@ func get_top_local_y() -> float:
 func _physics_process(delta: float) -> void:
 	_step_anim(delta)
 	_update_shake(delta)
+	if is_instance_valid(passage_seal):
+		passage_seal.step(delta)
+		_after_passage_seal()
+	if is_instance_valid(wall_gap):
+		wall_gap.step(delta)
 	if is_dead or not is_active:
 		return
 	if not awakened:
@@ -253,6 +264,7 @@ func _run_intro(delta: float) -> bool:
 		var hero: Node2D = _intro_hero()
 		if hero == null:
 			intro_played = true
+			break_wall_now()
 			_announce_boss()
 			return false
 		intro = IntroScript.new(self, hero)
@@ -285,7 +297,43 @@ func has_intro_cutscene() -> bool:
 func is_intro_playing() -> bool:
 	return intro != null
 
-## Intro camera: first a close shot on the hero and the missing wall, later pulled back to the arena.
+## Intro beat: the chunk of top wall behind him caves in (rumble, falling bricks, dust).
+func break_wall() -> void:
+	if is_instance_valid(wall_gap):
+		wall_gap.collapse()
+	shake_left = maxf(shake_left, 0.5)
+
+## The wall is shown broken right away (intro skipped or cut short).
+func break_wall_now() -> void:
+	seal_top_passage_now()
+	if is_instance_valid(wall_gap):
+		wall_gap.finish_collapse()
+
+## Intro beat (before the wall caves in): the corridor entering through the top wall sits right where
+## the wall will break, so it fades out and is walled off first (skeleton_king_passage_seal.gd).
+func seal_top_passage() -> void:
+	if is_instance_valid(passage_seal) or not is_instance_valid(tilemap):
+		return
+	passage_seal = PassageSeal.new()
+	passage_seal.setup(tilemap, room_rect, room_manager)
+	tilemap.add_child(passage_seal)
+	if passage_seal.has_passage():
+		passage_seal.start()
+		shake_left = maxf(shake_left, 0.25)
+
+func seal_top_passage_now() -> void:
+	seal_top_passage()
+	if is_instance_valid(passage_seal):
+		passage_seal.apply()
+	_after_passage_seal()
+
+## Once the doorway is a wall again, the collapse covers the whole chunk (no door columns left open).
+func _after_passage_seal() -> void:
+	if is_instance_valid(passage_seal) and passage_seal.applied and is_instance_valid(wall_gap) and not wall_gap.open_columns.is_empty():
+		var none: Array[float] = []
+		wall_gap.set_open_columns(none)
+
+## Intro camera: first a close shot on the hero and the top wall, later pulled back to the arena.
 func setup_intro_camera(hero_point: Vector2) -> void:
 	_setup_arena_camera(_focus_view(hero_point, global_position + Vector2(0, -2.0 * TILE)))
 
