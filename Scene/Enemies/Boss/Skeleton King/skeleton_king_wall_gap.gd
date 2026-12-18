@@ -2,7 +2,8 @@ extends Node2D
 ## "Chỗ tường bị mất" của đấu trường Skeleton King: một mảng tường Bắc ngay sau lưng King bị vỡ,
 ## để lộ khoảng tối phía sau (cùng màu nền đá gốc), mép vỡ lởm chởm và vài mẩu gạch vụn rơi trên sàn.
 ## Chỉ là hình vẽ: ô tường (và va chạm) vẫn nguyên, nên không ai đi lọt ra ngoài.
-## Nếu hành lang đi vào phòng qua tường Bắc ngay chỗ này, các ô cửa đó được để nguyên (không phủ tối).
+## Nếu hành lang đi vào phòng qua tường Bắc chạm phạm vi chỗ vỡ (kể cả góc tường hành lang),
+## không vẽ chỗ tường mất để tường trên nối liền tới tường hành lang, không tạo 2 mảng đen hai bên lối vào.
 ## Là con của King (toạ độ cục bộ: King đặt ở giữa mép trên phòng, thấp hơn đường tường 1 ô).
 
 const TILE := 16.0
@@ -25,15 +26,19 @@ var open_columns: Array[float] = []
 
 func _ready() -> void:
 	name = "WallGap"
+	var cols := dark_columns()
+	var has_gap := not cols.is_empty()
 	var spill := Spill.new()
 	spill.name = "DarknessSpill"
 	spill.z_index = -1
 	spill.top = wall_bottom
-	spill.columns = dark_columns()
+	spill.columns = cols
+	spill.visible = has_gap
 	add_child(spill)
 	var rubble := Rubble.new()
 	rubble.name = "Rubble"
 	rubble.z_index = -1               # nằm trên sàn, dưới nhân vật / pha lê
+	rubble.visible = has_gap
 	add_child(rubble)
 
 func half_width() -> float:
@@ -43,8 +48,25 @@ func half_width() -> float:
 func gap_rect() -> Rect2:
 	return Rect2(-half_width(), wall_top, half_width() * 2.0, wall_bottom - wall_top)
 
-## Mép trái (cục bộ) của từng ô tường bị mất, trừ ô cửa.
+## True khi lối vào hành lang phía Bắc (kèm 1 ô góc tường mỗi bên) giao với phạm vi mảng tường vỡ
+## và phần mép vỡ BITE_LEFT / BITE_RIGHT.
+func has_corridor_conflict() -> bool:
+	if open_columns.is_empty():
+		return false
+	var hw := half_width()
+	for c in open_columns:
+		if c + 2.0 * TILE > -hw - TILE + 0.5 and c - TILE < hw + TILE - 0.5:
+			return true
+	return false
+
+## True khi chỗ tường vỡ thực sự hiển thị (không bị hành lang phía Bắc cắt ngang).
+func has_visible_gap() -> bool:
+	return not dark_columns().is_empty()
+
+## Mép trái (cục bộ) của từng ô tường bị mất, trừ ô cửa (rỗng nếu hành lang phía Bắc cắt ngang vùng vỡ).
 func dark_columns() -> Array[float]:
+	if has_corridor_conflict():
+		return []
 	var cols: Array[float] = []
 	var x := -half_width()
 	while x < half_width() - 0.5:
@@ -58,7 +80,10 @@ func dark_columns() -> Array[float]:
 	return cols
 
 func _draw() -> void:
-	for x in dark_columns():
+	var cols := dark_columns()
+	if cols.is_empty():
+		return
+	for x in cols:
 		draw_rect(Rect2(x, wall_top, TILE, wall_bottom - wall_top), VOID_COLOR)
 	var hw := half_width()
 	for i in range(BITE_LEFT.size()):
