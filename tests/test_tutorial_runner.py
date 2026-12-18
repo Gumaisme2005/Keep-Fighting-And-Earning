@@ -7,7 +7,8 @@ from pathlib import Path
 import tempfile
 
 from run_tutorial_verification import (inspect_result, run_process, main, prepare, compare_traces, MARKERS,
-                                       INTEGRATION_SUITES, REQUIRED_EVIDENCE, HERO_EVIDENCE)
+                                       INTEGRATION_SUITES, REQUIRED_EVIDENCE, HERO_EVIDENCE,
+                                       GAMEPLAY_SUITES, cross_fps_complete)
 import json
 from run_tutorial_cold_relaunch import inspect_phase
 import run_tutorial_cold_relaunch as cold_runner
@@ -15,6 +16,76 @@ import run_tutorial_cold_relaunch as cold_runner
 
 class TutorialRunnerTests(unittest.TestCase):
     GOOD = 'TEST RESULTS: 50 PASSED, 0 FAILED\n[TUTORIAL_FRAMEWORK_COMPLETE]\n'
+
+    def test_gameplay_requires_unique_marker_valid_summary_and_clean_exit(self):
+        for suite in sorted(GAMEPLAY_SUITES):
+            good = 'TEST RESULTS: 19 PASSED, 0 FAILED\n' + MARKERS[suite] + '\n'
+            self.assertTrue(inspect_result(suite, good, 0)['ok'])
+            cases = [(good.replace(MARKERS[suite], ''), 0),
+                     (good + MARKERS[suite] + '\n', 0),
+                     (MARKERS[suite] + '\n', 0),
+                     (good.replace('19 PASSED', '0 PASSED'), 0),
+                     (good.replace('0 FAILED', '1 FAILED'), 0),
+                     (good + 'TEST RESULTS: 1 PASSED, 0 FAILED\n', 0),
+                     (good, 1), (good, 124)]
+            cases += [(error + '\n' + good, 0) for error in
+                      ('SCRIPT ERROR: broken', 'ERROR: broken', '  [FAIL] broken', '[RUNTIME] broken')]
+            for output, code in cases:
+                with self.subTest(suite=suite, output=output, code=code):
+                    self.assertFalse(inspect_result(suite, output, code)['ok'])
+            with patch('run_tutorial_verification.subprocess.run', side_effect=
+                       subprocess.TimeoutExpired(['godot'], 1, output=good.encode())):
+                output, code = run_process(['godot'], {}, 1)
+            self.assertEqual(code, 124)
+            self.assertFalse(inspect_result(suite, output, code)['ok'])
+
+    def test_gameplay_cross_fps_coverage_rejects_missing_duplicate_or_wrong_rate(self):
+        complete = [dict(suite=suite, fps=fps) for suite in sorted(GAMEPLAY_SUITES) for fps in (30, 144)]
+        self.assertTrue(cross_fps_complete(GAMEPLAY_SUITES, complete))
+        for index in range(len(complete)):
+            missing = complete[:index] + complete[index + 1:]
+            self.assertFalse(cross_fps_complete(GAMEPLAY_SUITES, missing))
+            self.assertFalse(cross_fps_complete(GAMEPLAY_SUITES, complete + [complete[index]]))
+            self.assertFalse(cross_fps_complete(GAMEPLAY_SUITES, missing + [dict(suite=complete[index]['suite'], fps=60)]))
+
+    def test_gameplay_schedules_all_suites_one_import_and_independent_profiles(self):
+        self.assertEqual(GAMEPLAY_SUITES, {'test_gameplay_integration_smoke', 'test_gameplay_entry_flow',
+                                         'test_gameplay_run_lifecycle'})
+        for failure in ('none', 'runtime', 'timeout', 'exit', 'import'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
+                invocation = Path(folder)
+                seen = []
+                profiles = []
+                def execute(command, env, timeout):
+                    if '--editor' in command:
+                        seen.append('import')
+                        return ('ERROR: import failed', 1) if failure == 'import' else ('', 0)
+                    suite = Path(command[-1]).stem
+                    fps = int(command[command.index('--max-fps') + 1])
+                    seen.append((suite, fps))
+                    profiles.append(tuple(env[key] for key in ('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME')))
+                    good = 'TEST RESULTS: 19 PASSED, 0 FAILED\n' + MARKERS[suite] + '\n'
+                    if len(profiles) == 1:
+                        if failure == 'runtime': return 'SCRIPT ERROR: broken\n' + good, 0
+                        if failure == 'timeout': return good, 124
+                        if failure == 'exit': return good, 2
+                    return good, 0
+                suites = sorted(GAMEPLAY_SUITES)
+                with patch('run_tutorial_verification.prepare', return_value=invocation) as prepare_mock, \
+                        patch('run_tutorial_verification.run_process', side_effect=execute), \
+                        patch.object(sys, 'argv', ['runner', '--godot', 'godot', '--cross-fps', '--suites', *suites]), \
+                        patch('sys.stdout'):
+                    self.assertEqual(main(), 0 if failure == 'none' else 1)
+                prepare_mock.assert_called_once()
+                expected = [(suite, fps) for suite in suites for fps in (30, 144)]
+                self.assertEqual(seen, ['import'] if failure == 'import' else ['import', *expected])
+                self.assertEqual(len(set(profiles)), len(profiles))
+                evidence = json.loads((invocation / 'results.json').read_text())
+                self.assertEqual(evidence['fps_complete'], failure != 'import')
+                self.assertEqual(evidence['comparisons'], [])
+                self.assertTrue(all('trace_sha256' not in r for r in evidence['results']))
+                for result in evidence['results']:
+                    self.assertTrue((invocation / f"{result['suite']}_{result['fps']}.log").is_file())
 
     def test_cold_relaunch_requires_phase_and_independent_process_evidence(self):
         write = '[COLD_PROCESS_ID] 123\n[TRACE] cold process A actual dungeon completion persisted\n'
