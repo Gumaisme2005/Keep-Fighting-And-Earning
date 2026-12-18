@@ -5,6 +5,7 @@ extends Node
 const WORLD_SCENE := preload("res://world.tscn")
 const LaserVolley := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_laser.gd")
 const Intro := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_intro.gd")
+const WallGap := preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king_wall_gap.gd")
 const Meeting := preload("res://Scene/Cutscene/villain_meeting_cutscene.gd")
 
 var passed := 0
@@ -25,6 +26,7 @@ func _frames(n: int) -> void:
 func _ready() -> void:
 	print("\n=== SKELETON KING TESTS ===")
 	_test_floor_rotation_and_layout()
+	await _test_north_corridor_wall_gap()
 	await _test_boss_fight()
 	print("[SUMMARY] SKELETON KING: %d PASSED | %d FAILED" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
@@ -465,3 +467,123 @@ func _test_boss_fight() -> void:
 	_check(gap_left != null and gap_left.z_index == 1, "SK-17b: The broken wall stays broken after the King is gone")
 	await _test_story_cutscene(gen, player)
 	world.queue_free()
+
+## Regression (#122): when a vertical corridor enters the Skeleton King arena through its north wall,
+## WallGap must not paint two black cutouts beside the corridor entrance or darken the floor beneath.
+func _test_north_corridor_wall_gap() -> void:
+	# Unit boundary checks on WallGap directly
+	var solid_gap: Node2D = WallGap.new()
+	add_child(solid_gap)
+	var center_corridor_gap: Node2D = WallGap.new()
+	center_corridor_gap.open_columns.assign([-32.0, -16.0, 0.0, 16.0, 32.0])
+	add_child(center_corridor_gap)
+	var left_jamb_gap: Node2D = WallGap.new()
+	left_jamb_gap.open_columns.assign([-144.0]) # right wall jamb [-128, -112] touches BITE_LEFT
+	add_child(left_jamb_gap)
+	var right_jamb_gap: Node2D = WallGap.new()
+	right_jamb_gap.open_columns.assign([128.0]) # left wall jamb [112, 128] touches BITE_RIGHT
+	add_child(right_jamb_gap)
+	var far_door_gap: Node2D = WallGap.new()
+	far_door_gap.open_columns.assign([-160.0, 144.0]) # outside gap + jagged bite margin
+	add_child(far_door_gap)
+
+	_check(
+		not solid_gap.has_corridor_conflict() and solid_gap.has_visible_gap() and solid_gap.dark_columns().size() == 14
+			and solid_gap.get_node("DarknessSpill").visible and solid_gap.get_node("Rubble").visible
+			and center_corridor_gap.has_corridor_conflict() and not center_corridor_gap.has_visible_gap()
+			and center_corridor_gap.dark_columns().is_empty()
+			and not center_corridor_gap.get_node("DarknessSpill").visible and not center_corridor_gap.get_node("Rubble").visible
+			and left_jamb_gap.has_corridor_conflict() and right_jamb_gap.has_corridor_conflict()
+			and not far_door_gap.has_corridor_conflict() and far_door_gap.dark_columns().size() == 14,
+		"SK-GAP-01: WallGap suppresses black patches, spill and rubble whenever a north doorway or its corner jamb intersects the gap"
+	)
+	for n in [solid_gap, center_corridor_gap, left_jamb_gap, right_jamb_gap, far_door_gap]:
+		n.queue_free()
+	await _frames(1)
+
+	# Exact Issue #122 repro: seed ALOALO12 Floor 3 (Yugi) has a 5-tile north corridor into Skeleton King room 13
+	GameManager.set_character_by_index(4)
+	GameManager.current_seed = "ALOALO12"
+	GameManager.current_level = 3
+	var world3 = WORLD_SCENE.instantiate()
+	add_child(world3)
+	await _frames(4)
+	var gen3: TileMap = world3.get_node("TileMap")
+	var king3 = gen3.active_boss
+	var room3: Rect2i = gen3.generated_rooms[gen3.skeleton_king_room_index]
+	var gap3: Node2D = king3.wall_gap if is_instance_valid(king3) else null
+	var spill3: Node2D = gap3.get_node_or_null("DarknessSpill") if is_instance_valid(gap3) else null
+	var rubble3: Node2D = gap3.get_node_or_null("Rubble") if is_instance_valid(gap3) else null
+	_check(
+		is_instance_valid(king3) and is_instance_valid(gap3)
+			and gap3.open_columns.size() == 5 and gap3.has_corridor_conflict()
+			and not king3.has_visible_wall_gap() and gap3.dark_columns().is_empty()
+			and spill3 != null and not spill3.visible and spill3.columns.is_empty()
+			and rubble3 != null and not rubble3.visible,
+		"SK-GAP-02: ALOALO12 floor 3 north-corridor Skeleton King arena draws zero black wall patches or floor spill",
+		"open=%s dark=%s" % [str(gap3.open_columns if gap3 != null else []), str(gap3.dark_columns() if gap3 != null else [])]
+	)
+
+	var top_y := room3.position.y - 1
+	var door_xs: Array[int] = []
+	var wall_intact := true
+	for x in range(room3.position.x - 1, room3.end.x + 1):
+		var c := Vector2i(x, top_y)
+		if gen3.get_cell_source_id(gen3.LAYER_FLOOR, c) == -1:
+			wall_intact = false
+		elif gen3.get_cell_atlas_coords(gen3.LAYER_FLOOR, c) == gen3.FLOOR_COORD:
+			door_xs.append(x)
+	var left_corner := Vector2i(door_xs[0] - 1, top_y) if not door_xs.is_empty() else Vector2i.ZERO
+	var right_corner := Vector2i(door_xs[-1] + 1, top_y) if not door_xs.is_empty() else Vector2i.ZERO
+	_check(
+		wall_intact and door_xs.size() == 5
+			and gen3.get_cell_atlas_coords(gen3.LAYER_FLOOR, left_corner) != gen3.FLOOR_COORD
+			and gen3.get_cell_atlas_coords(gen3.LAYER_FLOOR, right_corner) != gen3.FLOOR_COORD,
+		"SK-GAP-03: North wall stays continuous from both corners right up to the 5-tile corridor entrance",
+		"door_xs=%s" % str(door_xs)
+	)
+
+	# Intro dialogue adapts when the north wall has no missing chunk
+	var player3: Node2D = gen3._resolve_player_node()
+	player3.global_position = gen3.to_global(gen3.map_to_local(room3.get_center() + Vector2i(0, 4)))
+	var wait_f := 0
+	while not king3.is_intro_playing() and wait_f < 30:
+		await _frames(1)
+		wait_f += 1
+	await _frames(int(0.9 * 60))
+	var line3: String = king3.intro.bubble.label.text if is_instance_valid(king3.intro) and is_instance_valid(king3.intro.bubble) else ""
+	_check(
+		king3.is_intro_playing() and line3 == Intro.LINE_WONDER_INTACT,
+		"SK-GAP-04: Intro dialogue matches intact north wall when corridor enters from above",
+		line3
+	)
+
+	# Leaving after death must not reparent a suppressed WallGap onto tilemap
+	king3._leave_wall_gap()
+	king3.queue_free()
+	await _frames(2)
+	_check(
+		gen3.get_node_or_null("WallGap") == null,
+		"SK-GAP-05: Defeating Skeleton King on a north-corridor arena leaves no WallGap behind on tilemap"
+	)
+	world3.queue_free()
+	await _frames(2)
+
+	# Non-north-corridor Skeleton King arena on the same seed (ALOALO12 Floor 6) still shows the 14-tile broken wall
+	GameManager.current_seed = "ALOALO12"
+	GameManager.current_level = 6
+	var world6 = WORLD_SCENE.instantiate()
+	add_child(world6)
+	await _frames(4)
+	var gen6: TileMap = world6.get_node("TileMap")
+	var king6 = gen6.active_boss
+	var gap6: Node2D = king6.wall_gap if is_instance_valid(king6) else null
+	_check(
+		is_instance_valid(king6) and is_instance_valid(gap6)
+			and gap6.open_columns.is_empty() and not gap6.has_corridor_conflict()
+			and king6.has_visible_wall_gap() and gap6.dark_columns().size() == 14
+			and gap6.get_node("DarknessSpill").visible and gap6.get_node("Rubble").visible,
+		"SK-GAP-06: Solid north wall arena (ALOALO12 floor 6) preserves the full 14-tile broken wall visual"
+	)
+	world6.queue_free()
+	await _frames(2)

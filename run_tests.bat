@@ -77,7 +77,7 @@ if !ERRORLEVEL! NEQ 0 (
 )
 
 echo.
-echo [6/31] Running Skeleton King Boss Arena Tests (SK-01 .. SK-17)...
+echo [6/31] Running Skeleton King Boss Arena Tests (SK-01 .. SK-17, SK-GAP-01 .. SK-GAP-06)...
 "!GODOT_BIN!" --headless --path . "res://tests/test_skeleton_king.tscn"
 if !ERRORLEVEL! NEQ 0 (
     echo [FAILED] Skeleton King Tests failed.
