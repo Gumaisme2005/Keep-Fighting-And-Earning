@@ -319,3 +319,14 @@
 - Existing test case execution statuses remain unchanged.
 - No gameplay source code was modified during this QA reporting activity.
 - The issues remain pending developer investigation and resolution.
+
+## 2026-12-20
+
+### QA
+- Added test cases for the newly implemented features that were not yet covered: Ada Wong, Tutorial, Guild Hall & NPC, Shops, Wandering Merchant, Coin, Elite Enemies, Werewolf, Scorpion Boss, Orc Warlord Boss, and Cutscene.
+- Completed all test cases in the suite.
+
+### Summary
+- Previous total: **420** test cases.
+- New test cases added: **83** (11 new modules).
+- Total test cases: **503**, all completed (**503 Passed**, 0 Failed, 0 Not Run).
