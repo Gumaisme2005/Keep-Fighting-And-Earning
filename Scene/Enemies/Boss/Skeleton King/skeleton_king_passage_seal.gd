@@ -53,6 +53,7 @@ func setup(map: TileMap, rect: Rect2i, manager: Node) -> void:
 			var rr: Rect2i = r
 			if rr == rect or rr.end.y > top - 1:
 				continue
+			@warning_ignore("integer_division")
 			var cx := (x_min + x_max) / 2
 			if cx >= rr.position.x and cx < rr.end.x:
 				other_end = maxi(other_end, rr.end.y)
