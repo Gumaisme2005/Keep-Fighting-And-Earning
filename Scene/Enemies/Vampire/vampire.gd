@@ -1,5 +1,8 @@
 extends BaseEnemy
 
+const BITE_HIT_START_FRAME: int = 3
+const BITE_HIT_END_FRAME: int = 4
+
 @export var retreat_range: float = 65.0
 @export var attack_cooldown: float = 1.75
 @export var magic_spell_scene: PackedScene = preload("res://Scene/Projectiles/magic_spell.tscn")
@@ -32,15 +35,19 @@ func _ready() -> void:
 	bite_collision.disabled = true
 	bite_hitbox.position = Vector2(0, -8)
 	bite_hitbox.scale = Vector2.ONE
+	if animated_sprite != null and not animated_sprite.frame_changed.is_connected(_on_animated_sprite_2d_frame_changed):
+		animated_sprite.frame_changed.connect(_on_animated_sprite_2d_frame_changed)
 
 func _physics_process(delta: float) -> void:
 	if not is_active:
+		_set_attack_hitbox_active(bite_collision, false, true)
 		return
 	if player == null or not is_instance_valid(player):
 		_find_player()
 		if player == null:
 			return
 	if is_dead or (animated_sprite != null and animated_sprite.animation == "hurt"):
+		_set_attack_hitbox_active(bite_collision, false, true)
 		return
 
 	strafe_timer += delta
@@ -110,14 +117,13 @@ func _physics_process(delta: float) -> void:
 func attack() -> void:
 	_attack_generation += 1
 	var my_gen := _attack_generation
-	is_attacking = true
 	can_attack = false
+	bite_collision.disabled = true
 	if player != null and is_instance_valid(player):
 		var dir = global_position.direction_to(player.global_position)
 		if dir != Vector2.ZERO:
 			bite_hitbox.rotation = dir.angle()
-	animated_sprite.play("attack")
-	bite_collision.disabled = false
+	_start_melee_attack_animation(&"attack")
 
 	# Nhịp vỗ cánh phát động ma pháp (bắn chưởng pháp sư)
 	await get_tree().create_timer(0.35).timeout
@@ -176,6 +182,14 @@ func _die() -> void:
 func _exit_tree() -> void:
 	_attack_generation += 1
 
+func _sync_attack_hitbox() -> void:
+	var in_attack_anim := animated_sprite != null and animated_sprite.animation == &"attack"
+	var should_enable := _is_animation_in_hit_window(&"attack", BITE_HIT_START_FRAME, BITE_HIT_END_FRAME)
+	_set_attack_hitbox_active(bite_collision, should_enable, not in_attack_anim)
+
+func _on_animated_sprite_2d_frame_changed() -> void:
+	_sync_attack_hitbox()
+
 func _on_animated_sprite_2d_animation_finished() -> void:
 	if animated_sprite == null:
 		return
@@ -192,6 +206,8 @@ func _on_animated_sprite_2d_animation_finished() -> void:
 
 func _on_bite_hitbox_area_entered(area: Area2D) -> void:
 	if is_dead or not is_active or not is_attacking:
+		return
+	if animated_sprite != null and animated_sprite.animation == &"hurt":
 		return
 	if area.name == "PlayerHurtbox":
 		var target = area.get_parent()

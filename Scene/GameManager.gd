@@ -1,5 +1,13 @@
 extends Node
 
+signal hall_dungeon_requested(hero: Node2D, run: int, request: int)
+signal hall_dungeon_handoff(hero: Node2D, world: Node, run: int, request: int, success: bool)
+var hall_tutorial_visit: int = -1
+var _hall_request_serial: int = 0
+var _hall_request_pending: bool = false
+const HALL_HANDOFF_TIMEOUT := 45.0
+var _hall_request: Dictionary = {}
+
 signal seed_changed(new_seed: String)
 signal stats_updated(level: int, kills: int)
 signal saved_data_changed()
@@ -19,6 +27,7 @@ const MAX_SAVE_FILE_BYTES: int = 2097152 # 2 MB chống DoS / Memory Exhaustion
 const ALLOWED_SEED_CHARS: String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
 const BalanceData = preload("res://Scene/BalanceConfig.gd")
+const EliteRewards = preload("res://Scene/Enemies/EliteEnemyModifier.gd")
 const GUILD_HALL_SCENE: String = "res://Scene/Map/GuildHall/guild_hall.tscn"
 const DUNGEON_SCENE: String = "res://world.tscn"
 const SHOP_CATALOG_PATH: String = "res://Scene/UI/Shop/shop_catalog.gd"
@@ -51,6 +60,7 @@ const CHARACTER_SCENES: Array[PackedScene] = [
 	preload("res://Scene/Character/Doraemon/doraemon.tscn"),
 	preload("res://Scene/Character/Miyabi/miyabi.tscn"),
 	preload("res://Scene/Character/LuongTho/luong_tho.tscn"),
+	preload("res://Scene/Character/AdaWong/ada_wong.tscn"),
 ]
 
 var WORLD_LORE: Dictionary = BalanceData.WORLD_LORE
@@ -64,6 +74,15 @@ var selected_character_index: int = 2
 var selected_character_scene: PackedScene = CHARACTER_SCENES[2]
 
 var current_seed: String = "ALOALO1234"
+## Settings > DUNGEON SEED (menu chính): seed cho mỗi chuyến thám hiểm mới bấm từ START EXPEDITION.
+## "random": mỗi chuyến tung một seed ngẫu nhiên mới; "custom": luôn dùng custom_seed người chơi nhập.
+## Cả hai được lưu trong file save (seed_mode / custom_seed). Retry / replay một seed cũ không bị ảnh hưởng.
+const SEED_MODE_RANDOM: String = "random"
+const SEED_MODE_CUSTOM: String = "custom"
+var seed_mode: String = SEED_MODE_RANDOM
+var custom_seed: String = "ALOALO1234"
+## Cutscene cốt truyện đã xem trong run hiện tại (vd. "villain_meeting" sau boss tầng 3). Xoá khi bắt đầu run mới.
+var story_seen: Dictionary = {}
 var current_level: int = 1
 var enemies_killed: int = 0
 ## Số dư ví (đọc ở mọi nơi: HUD, cửa hàng...). Gán trực tiếp cũng đi qua set_wallet_balance() (kiểm tra + lưu ngay).
@@ -259,61 +278,163 @@ func is_in_guild_hall() -> bool:
 ## Action Replay luôn bắt đầu ở tầng 1 (start_action_replay mở thẳng world.tscn), nên bộ ghi thao tác được xoá tại đây:
 ## những bước đi trong sảnh không lọt vào bản ghi và không làm replay lệch nhịp.
 func enter_dungeon_from_hall(hero: Node2D = null) -> bool:
-	if is_replaying:
+	if is_replaying or _hall_request_pending:
 		return false
 	if hero == null or not is_instance_valid(hero):
 		hero = _find_hero()
-	if hero == null or hero.get("is_dead") == true:
+	var hall := get_tree().current_scene
+	if hero == null or hero.is_queued_for_deletion() or hero.get("is_dead") == true \
+		or hero.get_meta("_tutorial_input_leased", false) == true \
+		or (hero.has_method("is_training") and hero.is_training()) \
+		or hall == null or hall.scene_file_path != GUILD_HALL_SCENE or hall.get("hero") != hero or not hall.is_ancestor_of(hero):
 		return false
-	if sanitize_seed(current_seed).is_empty():
-		current_seed = generate_random_seed()
-	hall_selecting = false
-	current_recording_frames.clear()
-	register_level_advance(1)   # tầng 1 + cập nhật HUD + lưu ví ngay (xuống hầm ngục = chuyển tầng)
-	call_deferred("_swap_to_dungeon", hero)
+	_hall_request_serial += 1
+	_hall_request_pending = true
+	_hall_request = {"id": _hall_request_serial, "run": run_id, "seed": current_seed,
+		"hero": weakref(hero), "hall": weakref(hall), "parent": weakref(hero.get_parent()),
+		"transform": hero.transform, "name": hero.name, "world": null, "modes": [], "age": 0.0}
+	set_process(true)
+	hall_dungeon_requested.emit(hero, run_id, _hall_request_serial)
+	call_deferred("_swap_to_dungeon", hero, run_id, _hall_request_serial)
 	return true
 
-func _swap_to_dungeon(hero: Node2D) -> void:
-	if not is_instance_valid(hero):
+func _owns_hall_request(expected_run: int, request: int) -> bool:
+	return _hall_request_pending and not _hall_request.is_empty() \
+		and _hall_request.id == request and _hall_request.run == expected_run
+
+func _freeze_hall_transition(node: Node) -> void:
+	var record := {"ref": weakref(node), "mode": node.process_mode}
+	if node is CanvasLayer:
+		record["visible"] = node.visible
+		node.hide()
+	_hall_request.modes.append(record)
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	for child in node.get_children(): _freeze_hall_transition(child)
+
+func _restore_hall_transition(request: Dictionary, actor_only: bool) -> void:
+	var actor = request.hero.get_ref()
+	for record in request.modes:
+		var node = record.ref.get_ref()
+		if not is_instance_valid(node) or node.is_queued_for_deletion() or not node.is_inside_tree(): continue
+		var actor_node: bool = is_instance_valid(actor) and (node == actor or actor.is_ancestor_of(node))
+		if actor_only and not actor_node: continue
+		if actor_node and (actor.is_queued_for_deletion() or actor.get("is_dead") == true): continue
+		node.process_mode = record.mode
+		if record.has("visible"): node.visible = record.visible
+
+func _swap_to_dungeon(hero: Node2D, expected_run: int, request: int) -> void:
+	if not _owns_hall_request(expected_run, request): return
+	var hall = _hall_request.hall.get_ref()
+	if not is_instance_valid(hero) or hero.is_queued_for_deletion() or hero.get("is_dead") == true \
+		or run_id != expected_run or is_replaying or not is_instance_valid(hall) or get_tree().current_scene != hall:
+		_fail_hall_handoff(expected_run, request)
 		return
-	var tree := get_tree()
-	tree.paused = false
-	var old_scene := tree.current_scene
-	var world: Node = load(DUNGEON_SCENE).instantiate()
+	var packed := load(DUNGEON_SCENE) as PackedScene
+	if packed == null:
+		_fail_hall_handoff(expected_run, request)
+		return
+	var world: Node2D = packed.instantiate()
 	var gen: Node = world.get_node_or_null("TileMap")
-	if hero.get_parent() != null:
-		hero.get_parent().remove_child(hero)
+	if gen == null or not gen.has_signal("entities_initialized"):
+		world.free()
+		_fail_hall_handoff(expected_run, request)
+		return
+	_hall_request.world = weakref(world)
+	_hall_request["entry_seed"] = current_seed if not sanitize_seed(current_seed).is_empty() else generate_random_seed()
+	# Stage floor 1 without committing floor/stat/Wallet/replay changes. Keep the
+	# original hall and hero ownership information until initialization succeeds.
+	gen.set_meta("hall_entry_seed", _hall_request.entry_seed)
+	gen.entities_initialized.connect(_finish_hall_handoff.bind(weakref(hero), weakref(world), expected_run, request), CONNECT_ONE_SHOT)
+	_freeze_hall_transition(hall)
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	world.hide()
+	hero.get_parent().remove_child(hero)
 	hero.name = "Player"
+	gen.set("the_player", hero)
+	gen.add_child(hero)
+	get_tree().root.add_child(world)
+
+func _finish_hall_handoff(hero_ref: WeakRef, world_ref: WeakRef, expected_run: int, request: int) -> void:
+	if not _owns_hall_request(expected_run, request): return
+	var hero = hero_ref.get_ref()
+	var world = world_ref.get_ref()
+	var hall = _hall_request.hall.get_ref()
+	if hero != _hall_request.hero.get_ref() or _hall_request.world == null or world != _hall_request.world.get_ref(): return
+	var gen: Node = world.get_node_or_null("TileMap") if is_instance_valid(world) else null
+	var success: bool = is_instance_valid(hero) and not hero.is_queued_for_deletion() and hero.get("is_dead") != true \
+		and is_instance_valid(world) and not world.is_queued_for_deletion() and is_instance_valid(hall) \
+		and not hall.is_queued_for_deletion() and get_tree().current_scene == hall and run_id == expected_run \
+		and current_seed == _hall_request.seed and not is_replaying and gen != null and gen.the_player == hero \
+		and gen.is_ancestor_of(hero) and gen.entities_ready and gen.current_level == 1 and not gen.generated_rooms.is_empty() \
+		and hero.global_position.is_equal_approx(gen.to_global(gen.map_to_local(gen.generated_rooms[0].get_center())))
+	if not success:
+		_fail_hall_handoff(expected_run, request)
+		return
+	var completed := _hall_request
+	_hall_request = {}
+	_hall_request_pending = false
+	set_process(false)
+	current_seed = completed.entry_seed
+	hall_selecting = false
+	current_recording_frames.clear()
+	register_level_advance(1)
 	hero.z_index = 2
-	if "velocity" in hero:
-		hero.velocity = Vector2.ZERO
-	# camera của sảnh bị giới hạn trong sảnh - trả về mặc định cho hầm ngục
-	for cam in hero.find_children("*", "Camera2D", true, false):
-		cam.limit_left = -10000000
-		cam.limit_top = -10000000
-		cam.limit_right = 10000000
-		cam.limit_bottom = 10000000
-	if gen != null:
-		# dungeon_generator thấy the_player đã có thì không sinh nhân vật mới, chỉ đặt vào phòng đầu
-		gen.set("the_player", hero)
-		gen.add_child(hero)
-	else:
-		world.add_child(hero)
-	tree.root.add_child(world)
-	tree.current_scene = world
-	if old_scene != null and old_scene != world:
-		old_scene.queue_free()
-	# HUD (GameUI nằm trong nhân vật) nối lại với bản đồ / minimap mới
-	tree.call_group_flags(SceneTree.GROUP_CALL_DEFERRED, "game_ui", "_connect_to_player_and_map")
-	tree.call_group_flags(SceneTree.GROUP_CALL_DEFERRED, "game_ui", "show_banner", "ENTERING THE DUNGEON - FLOOR 1", Color(0.55, 0.9, 1.0))
+	if "velocity" in hero: hero.velocity = Vector2.ZERO
+	for camera in hero.find_children("*", "Camera2D", true, false):
+		camera.limit_left = -10000000
+		camera.limit_top = -10000000
+		camera.limit_right = 10000000
+		camera.limit_bottom = 10000000
+		camera.reset_smoothing()
+	get_tree().current_scene = world
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	world.show()
+	_restore_hall_transition(completed, true)
+	hall.hide()
+	hall.queue_free()
+	get_tree().call_group_flags(SceneTree.GROUP_CALL_DEFERRED, "game_ui", "_connect_to_player_and_map")
+	get_tree().call_group_flags(SceneTree.GROUP_CALL_DEFERRED, "game_ui", "show_banner", "ENTERING THE DUNGEON - FLOOR 1", Color(0.55, 0.9, 1.0))
+	hall_dungeon_handoff.emit(hero, world, expected_run, request, true)
+
+func _fail_hall_handoff(expected_run: int, request: int) -> void:
+	if not _owns_hall_request(expected_run, request): return
+	var failed := _hall_request
+	_hall_request = {}
+	_hall_request_pending = false
+	set_process(false)
+	var hero = failed.hero.get_ref()
+	var hall = failed.hall.get_ref()
+	var parent = failed.parent.get_ref()
+	var world = failed.world.get_ref() if failed.world != null else null
+	var recover: bool = is_instance_valid(hall) and not hall.is_queued_for_deletion() and get_tree().current_scene == hall
+	if recover and is_instance_valid(hero) and not hero.is_queued_for_deletion() and is_instance_valid(parent) and not parent.is_queued_for_deletion():
+		if hero.get_parent() != parent: hero.reparent(parent, false)
+		hero.transform = failed.transform
+		hero.name = failed.name
+	if recover: _restore_hall_transition(failed, false)
+	if is_instance_valid(world) and not world.is_queued_for_deletion(): world.queue_free()
+	hall_dungeon_handoff.emit(hero if is_instance_valid(hero) else null, null, expected_run, request, false)
+
+func _process(delta: float) -> void:
+	if not _hall_request_pending: return
+	_hall_request.age += delta
+	var hero = _hall_request.hero.get_ref()
+	var hall = _hall_request.hall.get_ref()
+	var world = _hall_request.world.get_ref() if _hall_request.world != null else null
+	if _hall_request.age >= HALL_HANDOFF_TIMEOUT or run_id != _hall_request.run or current_seed != _hall_request.seed \
+		or is_replaying or not is_instance_valid(hero) or hero.is_queued_for_deletion() or hero.get("is_dead") == true \
+		or not is_instance_valid(hall) or hall.is_queued_for_deletion() or get_tree().current_scene != hall \
+		or (_hall_request.world != null and (not is_instance_valid(world) or world.is_queued_for_deletion())):
+		_fail_hall_handoff(_hall_request.run, _hall_request.id)
 
 ## Run mới bắt đầu ở Guild Hall, màn "Chọn nhân vật" (giống Soul Knight): sảnh nhìn toàn cảnh, bấm vào một anh hùng
 ## để xem chỉ số / cách chơi, BẮT ĐẦU để điều khiển người đó ngay trong sảnh, rồi đi qua thanh kiếm rune xuống hầm ngục.
 ## Thay cho màn chọn nhân vật cũ (Scene/UI/CharacterSelect.tscn).
-func start_run_in_hall(seed_str: String = "") -> void:
+func start_run_in_hall(seed_str: String = "", offer_tutorial: bool = false) -> void:
 	start_new_run(seed_str if not seed_str.is_empty() else current_seed, false, [])
 	hall_selecting = true
 	hall_select_session += 1
+	hall_tutorial_visit = hall_select_session if offer_tutorial else -1
 	get_tree().paused = false
 	get_tree().change_scene_to_file(GUILD_HALL_SCENE)
 
@@ -337,6 +458,26 @@ func set_seed(new_seed: String) -> void:
 	current_seed = cleaned
 	seed_changed.emit(current_seed)
 
+## Đổi chế độ seed trong Settings. Giá trị lạ quay về "random".
+func set_seed_mode(mode: String) -> void:
+	seed_mode = SEED_MODE_CUSTOM if mode == SEED_MODE_CUSTOM else SEED_MODE_RANDOM
+
+## Seed tự chọn trong Settings (đã làm sạch). Trả về false và giữ seed cũ nếu không còn ký tự hợp lệ nào.
+func set_custom_seed(raw_seed: String) -> bool:
+	var clean := sanitize_seed(raw_seed)
+	if clean.is_empty():
+		return false
+	custom_seed = clean
+	return true
+
+## Seed cho một chuyến thám hiểm mới (START EXPEDITION ở menu chính), theo Settings.
+func next_run_seed() -> String:
+	if seed_mode == SEED_MODE_CUSTOM:
+		var clean := sanitize_seed(custom_seed)
+		if not clean.is_empty():
+			return clean
+	return generate_random_seed()
+
 func generate_random_seed() -> String:
 	var chars := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	var rng := RandomNumberGenerator.new()
@@ -346,14 +487,17 @@ func generate_random_seed() -> String:
 		result += chars[rng.randi() % chars.length()]
 	return result
 
-func start_new_run(custom_seed: String = "", replay_mode: bool = false, frames_to_replay: Array = []) -> void:
-	var safe_custom := sanitize_seed(custom_seed)
+func start_new_run(requested_seed: String = "", replay_mode: bool = false, frames_to_replay: Array = []) -> void:
+	if _hall_request_pending: _fail_hall_handoff(_hall_request.run, _hall_request.id)
+	hall_tutorial_visit = -1
+	var safe_custom := sanitize_seed(requested_seed)
 	if not safe_custom.is_empty():
 		current_seed = safe_custom
 	else:
 		var safe_curr := sanitize_seed(current_seed)
 		current_seed = safe_curr if not safe_curr.is_empty() else generate_random_seed()
 	current_level = 1
+	story_seen.clear()
 	enemies_killed = 0
 	floor_vitality_gained = 0
 	_vitality_floor_clears.clear()
@@ -621,6 +765,11 @@ func spawn_kill_coins(enemy: Node2D, reward_key: String) -> void:
 	rng.seed = hash("%s|coins|%d" % [current_seed, enemies_killed])
 	var summoned: bool = enemy.has_meta("summoned") and enemy.get_meta("summoned") == true
 	var total: int = roll_kill_coin_reward(reward_key, summoned, rng)
+	# Runtime fields are authoritative; compatibility metadata alone earns no bonus.
+	# Keep the normal roll/floor rounding before the pure, once-only Elite policy.
+	if enemy is BaseEnemy and enemy.is_elite and enemy.has_elite_eligibility() \
+			and reward_key.to_lower() != "armored_orc" and not BalanceData.is_boss_reward(reward_key):
+		total = EliteRewards.get_coin_reward(total, enemy.elite_modifier)
 	if total <= 0:
 		return
 	var max_pieces: int = MAX_BOSS_COIN_PIECES if BalanceData.is_boss_reward(reward_key) else MAX_COIN_PIECES
@@ -831,6 +980,8 @@ func save_data_to_disk() -> void:
 			disk_last_run["frames"] = (disk_last_run["frames"] as Array).slice(0, MAX_DISK_REPLAY_FRAMES)
 	var data := {
 		"current_seed": current_seed,
+		"seed_mode": seed_mode,
+		"custom_seed": custom_seed,
 		"selected_character_index": selected_character_index,
 		"saved_seeds": saved_seeds,
 		"run_history": disk_history,
@@ -872,6 +1023,11 @@ func load_save_data() -> void:
 		var s := sanitize_seed(String(parsed["current_seed"]))
 		if not s.is_empty():
 			current_seed = s
+			custom_seed = s   # save cũ (chưa có Settings): seed từng nhập ở menu thành seed tự chọn
+	if parsed.has("custom_seed"):
+		set_custom_seed(String(parsed["custom_seed"]))
+	if parsed.has("seed_mode"):
+		set_seed_mode(String(parsed["seed_mode"]))
 	if parsed.has("selected_character_index"):
 		set_character_by_index(int(parsed["selected_character_index"]))
 	if parsed.has("saved_seeds") and parsed["saved_seeds"] is Array:

@@ -8,6 +8,7 @@ static func health(base_hp: int, floor_number: int, boss: bool = false) -> int:
 
 static func damage_bonus(floor_number: int) -> int:
 	# Continue the established +1 on each even floor beyond floor six.
+	@warning_ignore("integer_division") # intentional: +1 every 2 floors
 	return maxi(1, floor_number) / 2
 
 static func penetration(floor_number: int) -> float:
@@ -15,6 +16,7 @@ static func penetration(floor_number: int) -> float:
 	return 0.4 if floor_number >= 6 else (0.3 if floor_number >= 4 else 0.0)
 
 static func minimum_enemies(floor_number: int) -> int:
+	@warning_ignore("integer_division") # intentional: +1 enemy every 2 floors
 	return clampi(3 + maxi(0, floor_number - 1) / 2, 3, 6)
 
 static func maximum_enemies(floor_number: int) -> int:

@@ -44,6 +44,8 @@ const DUNGEON_ATMOSPHERE = preload("res://Scene/Map/dungeon_atmosphere.gd")
 const RIDER_ORC_SCENE = preload("res://Scene/Enemies/Boss/Orc Rider/orc_rider.tscn")
 const NECROMANCER_SCENE = preload("res://Scene/Enemies/Boss/Necromancer/necromancer.tscn")
 const SKELETON_KING_SCRIPT = preload("res://Scene/Enemies/Boss/Skeleton King/skeleton_king.gd")
+const SCORPION_SCRIPT = preload("res://Scene/Enemies/Boss/Scorpion/scorpion_boss.gd")
+const ORC_WARLORD_SCRIPT = preload("res://Scene/Enemies/Boss/OrcWarlord/orc_warlord.gd")
 const SKELETON_KING_ROOM_SIZE := Vector2i(32, 18)
 
 var enemy_scenes: Array[PackedScene] = [
@@ -90,11 +92,14 @@ var _combat_room_spawn_cells: Dictionary = {}
 var reserved_trap_positions: Array[Vector2i] = []
 var forbidden_decor_cells = {}
 var planned_enemy_spawns: Array = []
+var planned_elite_assignments: Array = []
 var enemy_spawn_shortfalls: Array[Dictionary] = []
 var room_managers: Dictionary = {}
 var visited_rooms: Dictionary = {0: true}
 var active_boss: Node2D = null
 var skeleton_king_room_index: int = -1
+signal entities_initialized
+var entities_ready: bool = false
 var the_player: Node2D = null
 
 func _ready() -> void:
@@ -103,16 +108,24 @@ func _ready() -> void:
 		set_layer_z_index(1, 0)
 	if get_layers_count() > 2:
 		set_layer_z_index(2, 0)
-	if get_node_or_null("/root/GameManager") != null:
+	if has_meta("hall_entry_seed"):
+		map_seed = get_meta("hall_entry_seed")
+		current_level = 1
+	elif get_node_or_null("/root/GameManager") != null:
 		if not GameManager.current_seed.strip_edges().is_empty():
 			map_seed = GameManager.current_seed
 		else:
 			GameManager.current_seed = map_seed
 		current_level = max(1, GameManager.current_level)
 	if get_node_or_null("/root/AudioManager") != null:
-		AudioManager.play_bgm("dungeon")
+		AudioManager.play_dungeon_bgm(current_level)
 	generate_dungeon()
 	call_deferred("spawn_entities")
+
+## Boss cuối tầng của tầng này (hoặc tầng level): "skeleton_king", "necromancer", "orc_rider", "scorpion"
+## hoặc "orc_warlord".
+func get_floor_boss_id(level: int = -1) -> String:
+	return Spawner.floor_boss_id(map_seed, current_level if level < 0 else level)
 
 func is_skeleton_king_floor(level: int = -1) -> bool:
 	var lv := current_level if level < 0 else level
@@ -124,12 +137,14 @@ func get_effective_seed_string() -> String:
 	return map_seed + "_" + str(current_level)
 
 func generate_dungeon() -> void:
+	entities_ready = false
 	clear()
 	_configure_enemy_density()
 	rng.seed = get_effective_seed_string().hash()
 	reserved_trap_positions.clear()
 	forbidden_decor_cells.clear()
 	planned_enemy_spawns.clear()
+	planned_elite_assignments.clear()
 	room_managers.clear()
 	visited_rooms = {0: true}
 	active_boss = null
@@ -141,6 +156,7 @@ func generate_dungeon() -> void:
 	_decorate_combat_room_pillars()
 	scatter_decorations()
 	plan_enemy_spawns()
+	plan_elite_assignments()
 	dungeon_generated.emit()
 
 func _configure_enemy_density() -> void:
@@ -167,8 +183,16 @@ func _is_valid_combat_spawn_cell(room_index: int, cell: Vector2i) -> bool:
 func plan_enemy_spawns() -> void:
 	Spawner.plan_enemy_spawns(self)
 
+func plan_elite_assignments() -> void:
+	Spawner.plan_elite_assignments(self)
+
 func spawn_entities() -> void:
+	if entities_ready:
+		return
 	Spawner.spawn_entities(self)
+	entities_ready = not generated_rooms.is_empty() and is_instance_valid(the_player) and is_ancestor_of(the_player)
+	if entities_ready:
+		entities_initialized.emit()
 
 func spawn_portal(pos: Vector2) -> void:
 	Spawner.spawn_portal(self, pos)
@@ -245,18 +269,23 @@ func get_smart_steer_direction(from_global: Vector2, desired_dir: Vector2) -> Ve
 func notify_room_entered(room_idx: int, is_boss: bool = false) -> void:
 	visited_rooms[room_idx] = true
 	var r_type: int = room_types[room_idx] if room_idx >= 0 and room_idx < room_types.size() else -1
-	if r_type == RoomType.COMBAT or is_boss:
-		if is_inside_tree() and get_node_or_null("/root/AudioManager") != null:
-			AudioManager.play_bgm("boss")
+	if is_inside_tree() and get_node_or_null("/root/AudioManager") != null:
+		if is_boss or r_type == RoomType.BOSS:
+			AudioManager.play_boss_bgm(current_level)
+		elif r_type == RoomType.COMBAT:
+			AudioManager.play_bgm("combat")
+		elif r_type == RoomType.TREASURE:
+			AudioManager.play_bgm("town")
 	if is_boss:
-		if is_instance_valid(active_boss):
+		# Boss có cutscene mở màn (Skeleton King) tự báo thanh máu khi cutscene xong
+		if is_instance_valid(active_boss) and not (active_boss.has_method("has_intro_cutscene") and active_boss.has_intro_cutscene()):
 			boss_spawned.emit(active_boss)
 	room_state_changed.emit()
 
 func notify_room_cleared(room_idx: int) -> void:
 	visited_rooms[room_idx] = true
 	if is_inside_tree() and get_node_or_null("/root/AudioManager") != null:
-		AudioManager.play_bgm("dungeon")
+		AudioManager.play_dungeon_bgm(current_level)
 	room_state_changed.emit()
 
 func next_level() -> void:

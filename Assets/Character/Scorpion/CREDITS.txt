@@ -1,0 +1,16 @@
+MINI BOSS CHIMERA SCORPION — HÌNH ẢNH
+=====================================
+
+Credit: Pozac
+License: Commercial use
+
+Dùng cho mini boss bọ cạp (Scene/Enemies/Boss/Scorpion/scorpion_boss.gd).
+
+Mỗi file là một lưới 8 cột, khung 120x120, đọc từ trái sang phải, trên xuống dưới (10 khung/giây):
+  scorpion_emerge.png     35 khung  hố tối -> trồi lên (vòng băng) -> đứng; chạy ngược = chui xuống
+  scorpion_void.png       24 khung  dạng HƯ KHÔNG (tím): đứng
+  scorpion_poison_a.png   38 khung  dạng ĐỘC (xanh lá): đứng + chích đuôi
+  scorpion_poison_b.png   30 khung  dạng ĐỘC: phun độc
+  scorpion_earth.png      26 khung  dạng ĐẤT (hổ phách): 3 vòng chấn động
+  scorpion_blood_a.png    30 khung  dạng MÁU (đỏ): dựng vuốt -> đập xuống
+  scorpion_blood_b.png    26 khung  dạng MÁU: lao tới

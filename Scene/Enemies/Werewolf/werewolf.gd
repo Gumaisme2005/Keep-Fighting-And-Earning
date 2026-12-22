@@ -1,5 +1,8 @@
 extends BaseEnemy
 
+const CLAW_HIT_START_FRAME: int = 5
+const CLAW_HIT_END_FRAME: int = 6
+
 @export var pounce_damage: int = 3
 @export var pounce_speed: float = 175.0
 @export var pounce_distance: float = 95.0
@@ -47,6 +50,8 @@ func _ready() -> void:
 	pounce_collision.disabled = true
 	claw_hitbox.position = Vector2(0, -8)
 	pounce_hitbox.position = Vector2(0, -8)
+	if animated_sprite != null and not animated_sprite.frame_changed.is_connected(_on_animated_sprite_2d_frame_changed):
+		animated_sprite.frame_changed.connect(_on_animated_sprite_2d_frame_changed)
 
 func _draw() -> void:
 	if show_pounce_warning:
@@ -64,9 +69,11 @@ func _draw() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not is_active:
+		_set_attack_hitbox_active(claw_collision, false, true)
 		return
 
 	if is_dead or (animated_sprite != null and animated_sprite.animation == "hurt"):
+		_set_attack_hitbox_active(claw_collision, false, true)
 		return
 
 	# Đang trong pha tụ lực/khựng lại cảnh báo -> đứng yên
@@ -145,12 +152,19 @@ func _physics_process(delta: float) -> void:
 		animated_sprite.play("walk")
 
 func attack_claw(dir: Vector2) -> void:
-	is_attacking = true
+	claw_collision.disabled = true
 	is_pouncing = false
 	if dir != Vector2.ZERO:
 		claw_hitbox.rotation = dir.angle()
-	animated_sprite.play("attack_1")
-	claw_collision.disabled = false
+	_start_melee_attack_animation(&"attack_1")
+
+func _sync_claw_hitbox() -> void:
+	var in_claw_anim := animated_sprite != null and animated_sprite.animation == &"attack_1"
+	var should_enable := _is_animation_in_hit_window(&"attack_1", CLAW_HIT_START_FRAME, CLAW_HIT_END_FRAME)
+	_set_attack_hitbox_active(claw_collision, should_enable, not in_claw_anim)
+
+func _on_animated_sprite_2d_frame_changed() -> void:
+	_sync_claw_hitbox()
 
 func _end_pounce_motion() -> void:
 	is_pouncing = false
@@ -229,11 +243,11 @@ func take_damage(damage_amount: int) -> void:
 		queue_redraw()
 
 	if hp > 0:
-		animated_sprite.play("hurt")
 		is_attacking = false
 		is_pouncing = false
 		claw_collision.set_deferred("disabled", true)
 		pounce_collision.set_deferred("disabled", true)
+		animated_sprite.play("hurt")
 	else:
 		_die()
 
@@ -270,6 +284,8 @@ func _on_animated_sprite_2d_animation_finished() -> void:
 
 func _on_claw_hitbox_area_entered(area: Area2D) -> void:
 	if is_dead or not is_active or not is_attacking:
+		return
+	if animated_sprite != null and animated_sprite.animation == &"hurt":
 		return
 	if area.name == "PlayerHurtbox":
 		var target = area.get_parent()
